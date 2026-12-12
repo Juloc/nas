@@ -1,0 +1,15 @@
+<div class="shell">
+<aside class="side"><a class="brand" href="#"><span class="btile"><svg class="icon" aria-hidden="true"><use href="#folder"></use></svg></span><b>Files</b></a>
+<nav class="nav"><a class="nav-item" href="#" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#home"></use></svg><span>Start</span></a><a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="#monitor"></use></svg><span>Dieser Server</span></a><a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="#disk"></use></svg><span>NAS · Medien</span></a><a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="#disk"></use></svg><span>NAS · Dokumente</span></a></nav>
+<nav class="nav nav-foot"><a class="person" href="#"><span class="avatar">A</span><span class="person-name">Alex</span></a></nav></aside>
+<div class="shell-body">
+<header class="shell-head"><a class="head-brand brand" href="#"><span class="btile"><svg class="icon" aria-hidden="true"><use href="#folder"></use></svg></span><b>Files</b></a><span class="grow"></span><a class="person-button" href="#"><span class="avatar">A</span></a></header>
+<main class="shell-main"><div class="page">
+<div class="page-head"><div class="page-head-text"><h1 class="page-title">Start</h1><p class="page-sub">Orte und Verbindungen</p></div></div>
+<section class="card pad stack fake-files"><h2 class="ct">Orte</h2><ul class="list">
+<li><div class="row"><span class="dot"><svg class="icon" aria-hidden="true"><use href="#monitor"></use></svg></span><div class="g"><span class="rn">Dieser Server</span><div class="meter-row" role="meter" aria-label="Belegt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"><div class="meter-head"><span class="meter-label">Belegt</span><span class="meter-text">101 von 148 GB</span></div><span class="meter"><i class="mfill meter-w-72"></i></span></div></div></div></li>
+<li><div class="row"><span class="dot"><svg class="icon" aria-hidden="true"><use href="#disk"></use></svg></span><div class="g"><span class="rn">NAS · Medien</span><span class="rm">NAS schläft · wach ab 18:00</span></div><span class="row-end"><span class="badge wait"><svg class="icon" aria-hidden="true"><use href="#moon"></use></svg>schläft</span></span></div></li>
+<li><div class="row"><span class="dot"><svg class="icon" aria-hidden="true"><use href="#disk"></use></svg></span><div class="g"><span class="rn">NAS · Dokumente</span><span class="rm">NAS schläft · wach ab 18:00</span></div><span class="row-end"><span class="badge wait"><svg class="icon" aria-hidden="true"><use href="#moon"></use></svg>schläft</span></span></div></li>
+</ul></section>
+</div></main></div></div>
+<div class="scrim"></div>

@@ -1,0 +1,22 @@
+/* Mockup only (plan of 2026-12-12): app CSS of NAS, only what the kit has no part for. Not app code. */
+.hero { display: flex; align-items: center; gap: var(--s4); }
+.hero-mark { flex: none; width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); }
+.hero-mark .icon { width: 30px; height: 30px; }
+.hero-state { font: 600 var(--text-xl)/1.15 var(--font-head, var(--font)); letter-spacing: -0.02em; }
+.hero-why { color: var(--text-2); font-size: var(--text-s); margin-top: 4px; }
+.hero-acts { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.week { display: grid; grid-template-columns: 28px 1fr; gap: 6px var(--s2); align-items: center; font-size: var(--text-xs); color: var(--text-2); }
+.week .track { position: relative; height: 14px; border-radius: 7px; background: var(--track); overflow: hidden; }
+.week .track i { position: absolute; top: 0; bottom: 0; border-radius: 7px; background: var(--ok); opacity: .85; }
+.week .track i.care { background: var(--text-3); }
+.week .track b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); left: 54%; }
+.hours { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--text-3); margin-left: 36px; }
+.big-num { font: 600 var(--text-xl)/1 var(--font-head, var(--font)); letter-spacing: -0.02em; }
+.scrim { position: fixed; inset: 0; background: var(--scrim-block, oklch(0 0 0 / .4)); z-index: 50; }
+.steps { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; align-items: center; gap: var(--s2); color: var(--text-2); }
+.steps li.done { color: var(--text); }
+.steps li.done .icon { color: var(--ok); }
+.steps li.now { color: var(--text); font-weight: 600; }
+.fake-files .row .rn { font-weight: 500; }
+.hero-card { margin-bottom: var(--s4); }

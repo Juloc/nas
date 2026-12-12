@@ -1,0 +1,42 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAS mockup</title><link rel="stylesheet" href="../../../base/src/Base.Ui/Kit/tokens.css"><link rel="stylesheet" href="../../../base/src/Base.Ui/Kit/kit.css"><link rel="stylesheet" href="mock.css"></head>
+<body>
+<svg class="sprite" width="0" height="0" aria-hidden="true">
+<symbol id="check-circle" viewBox="0 0 24 24"><circle fill="var(--icon-area,none)" cx="12" cy="12" r="10"/><path d="m8 12.5 3 3 5-6"/></symbol>
+<symbol id="circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></symbol>
+<symbol id="disk" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M3 14h18M7 17h.01M10.5 17h.01"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path fill="var(--icon-area,none)" d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path fill="var(--icon-area,none)" d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle fill="var(--icon-area,none)" cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+<symbol id="monitor" viewBox="0 0 24 24"><rect fill="var(--icon-area,none)" x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M8 21h8M12 16.5V21"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path fill="var(--icon-area,none)" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
+</svg>
+<div class="shell">
+<aside class="side"><a class="brand" href="#"><span class="btile"><svg class="icon" aria-hidden="true"><use href="#folder"></use></svg></span><b>Files</b></a>
+<nav class="nav"><a class="nav-item" href="#" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#home"></use></svg><span>Start</span></a><a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="#monitor"></use></svg><span>Dieser Server</span></a><a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="#disk"></use></svg><span>NAS · Medien</span></a><a class="nav-item" href="#"><svg class="icon" aria-hidden="true"><use href="#disk"></use></svg><span>NAS · Dokumente</span></a></nav>
+<nav class="nav nav-foot"><a class="person" href="#"><span class="avatar">A</span><span class="person-name">Alex</span></a></nav></aside>
+<div class="shell-body">
+<header class="shell-head"><a class="head-brand brand" href="#"><span class="btile"><svg class="icon" aria-hidden="true"><use href="#folder"></use></svg></span><b>Files</b></a><span class="grow"></span><a class="person-button" href="#"><span class="avatar">A</span></a></header>
+<main class="shell-main"><div class="page">
+<div class="page-head"><div class="page-head-text"><h1 class="page-title">Start</h1><p class="page-sub">Orte und Verbindungen</p></div></div>
+<section class="card pad stack fake-files"><h2 class="ct">Orte</h2><ul class="list">
+<li><div class="row"><span class="dot"><svg class="icon" aria-hidden="true"><use href="#monitor"></use></svg></span><div class="g"><span class="rn">Dieser Server</span><div class="meter-row" role="meter" aria-label="Belegt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"><div class="meter-head"><span class="meter-label">Belegt</span><span class="meter-text">101 von 148 GB</span></div><span class="meter"><i class="mfill meter-w-72"></i></span></div></div></div></li>
+<li><div class="row"><span class="dot"><svg class="icon" aria-hidden="true"><use href="#disk"></use></svg></span><div class="g"><span class="rn">NAS · Medien</span><span class="rm">NAS schläft · wach ab 18:00</span></div><span class="row-end"><span class="badge wait"><svg class="icon" aria-hidden="true"><use href="#moon"></use></svg>schläft</span></span></div></li>
+<li><div class="row"><span class="dot"><svg class="icon" aria-hidden="true"><use href="#disk"></use></svg></span><div class="g"><span class="rn">NAS · Dokumente</span><span class="rm">NAS schläft · wach ab 18:00</span></div><span class="row-end"><span class="badge wait"><svg class="icon" aria-hidden="true"><use href="#moon"></use></svg>schläft</span></span></div></li>
+</ul></section>
+</div></main></div></div>
+<div class="scrim"></div>
+<dialog class="sheet blocking size-s" aria-labelledby="t" open><div class="sheet-head"><h1 class="sheet-title" id="t">NAS wird geweckt</h1></div>
+<div class="sheet-body stack">
+<div class="meter-row" role="progressbar" aria-label="Aufwecken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="55"><div class="meter-head"><span class="meter-label">Schritt 2 von 3</span><span class="meter-text">1:06 · etwa 2 Min</span></div><span class="meter"><i class="mfill meter-w-55"></i></span></div>
+<ul class="steps">
+<li class="done"><svg class="icon" aria-hidden="true"><use href="#check-circle"></use></svg>Startsignal gesendet</li>
+<li class="now"><svg class="icon" aria-hidden="true"><use href="#refresh"></use></svg>NAS startet …</li>
+<li><svg class="icon" aria-hidden="true"><use href="#circle"></use></svg>Ordner „Medien“ bereit</li>
+</ul>
+<p class="quiet"><svg class="icon" aria-hidden="true"><use href="#info"></use></svg>Der Ordner öffnet sich von selbst, sobald er bereit ist.</p>
+</div>
+<div class="sheet-foot"><div class="sheet-foot-start"></div><div class="sheet-foot-end"><a class="btn ghost" href="#">Im Hintergrund weiter</a></div></div>
+</dialog>
+</body></html>
