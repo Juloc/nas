@@ -12,3 +12,46 @@ One container plus PostgreSQL, built on the shared base (version 2.0.0, a copy i
 - The README is the product page (DOC-01 to DOC-04): when the app changes what it does or how it looks, the README and its screenshots in `docs/screenshots/` change with it. `dev/screenshots.sh` makes them from nothing with the base's walkthrough (a throwaway instance, the made-up rows of `scripts/walkthrough-seed.sql`, every page of its `PAGES` at 375 px and 1440 px, light and dark); write the app's pages into `PAGES` and look at the pictures before they go in.
 - Tests (TEST-01): `tests/TestDbGuard.cs` asks for the database. A missing test database skips the database tests on a developer's machine and fails them in CI (`CI=true`), so a workflow can never pass by skipping them.
 - Renew the copy of the base: `scripts/sync-base.sh` in the base repository, pointed at this folder; `scripts/check-app.sh` shows drift and the file rules.
+
+## For other apps (Files, Paper, Jularr, the AI)
+
+Other apps do not read the NAS themselves and never wake it on their own: they ask this app, which keeps the rules (PLAN 6, 8, DECISIONS 3, 17 to 22). Addresses below are made up (`nas-app.example.com`).
+
+**Connect once** (CONTRACT-03). The owner opens `Connect to another app` in the asking app (or the asking app sends the browser to `https://nas-app.example.com/connect?app=files&return=...&want=nas.status,nas.wake&state=...&code_challenge=...&code_challenge_method=S256`), signs in here and ticks what the app may do. The asking app's server then fetches its key once and keeps it sealed. Two scopes:
+
+| Scope | Opens |
+|---|---|
+| `nas.status` | `GET /api/nas/v1/status` |
+| `nas.wake` | `POST /api/nas/v1/leases`, `POST /api/nas/v1/leases/{id}/renew`, `DELETE /api/nas/v1/leases/{id}` |
+
+The name the app gives at connect (`app=files`) is its name here: it must be one of the rows of the table `rules` (`files`, `paper`, `jularr`, `ai`, `care`, written lower case, letters, digits and `-`), or it is "not allowed". The key can be taken back on `/settings/connected-apps`. Each call carries `Authorization: Bearer <key>`; a missing, wrong or revoked key, or one without the scope, is `401`. Every answer is JSON; a refusal is `{"code": "...", "message": "...", "retryAfter": 123}` (`retryAfter` only for a wait).
+
+**Ask the state** while a question is open (every 3 seconds at most), never in the background:
+
+```text
+GET https://nas-app.example.com/api/nas/v1/status
+200 {"state":"asleep","since":null,"awakeUntil":null,"reason":null,"nextWindow":"2026-12-14T18:00:00+00:00",
+     "typicalWakeSeconds":120,"address":"192.0.2.20","shares":[{"name":"media","ready":false}]}
+```
+
+`state` is `asleep`, `waking`, `awake`, `sleeping_soon` or `unknown` (no recent look: the automatics are off, or the last round is older than 6 minutes; treat it like asleep and ask the person). It comes from what the app stored, so it costs nothing and never wakes or probes the NAS. `address` is the NAS's address, so Files can match its places to the NAS.
+
+**Wake** only after a person pressed "NAS aufwecken" (`confirmed: true`); `person` is the hub's id of that person, for the history only:
+
+```text
+POST https://nas-app.example.com/api/nas/v1/leases
+{"reason":"Ordner Medien öffnen","minutes":30,"confirmed":true,"person":"<hub id of the person>"}
+
+202 {"leaseId":"...","state":"waking","readyInSeconds":120,"until":"..."}     the wake was sent (or is under way); poll /status until "awake"
+200 {"leaseId":"...","state":"awake","readyInSeconds":0,"until":"..."}        the NAS was up already, only held awake
+403 {"code":"not_confirmed"}   (also wake_not_allowed, quiet_hours, outside_care)
+409 {"code":"paused"}          the owner turned the automatics off
+429 {"code":"too_soon","retryAfter":1800}   (also daily_cap: 12 real wakes a day)
+503 {"code":"nas.agent_offline"}   the waker could not send (nas.no_waker, nas.agent_timeout, nas.hub_unreachable, ...): no lease was made; tell the person and offer to try again
+```
+
+Keep the NAS awake while the person works: `POST /api/nas/v1/leases/{id}/renew` (optional `{"minutes":30}`) every 5 minutes, answer `200 {"leaseId","until"}`; it never runs past the rule's longest time, and `404 lease_not_found` means it ended (ask anew, which is a wake again). End it when done: `DELETE /api/nas/v1/leases/{id}` answers `204`. A lease belongs to the app connection that made it: another app gets `404` for it. A lease that is not renewed ends by itself.
+
+**The AI** has two ways: through the hub (the `ai` app connects here with the scope `tools`, and the tool door `POST /api/mcp/v1` shows `nas_status`, `nas_wake` and `nas_release`), or with a person's access token. A tool call counts as the app `ai`: kind auto, once in 60 minutes, 07:00 to 23:00, a lease of 10 minutes. `nas_wake` asks first until the owner frees it on `/settings/ai-tools`; its undo is `nas_release`.
+
+**The waker.** This app wakes the NAS through the JulOS host agent on the server. In JulOS the app needs the right `agent` (connect this app to the hub on `/settings/connect` and tick "Send requests to the host agent"); in the settings area "NAS" the owner types the id of the machine, the id of the person it belongs to and the target name (the `wol nas ...` line in the agent's permission file). Without them nothing is woken and the door answers `503 nas.no_waker`.

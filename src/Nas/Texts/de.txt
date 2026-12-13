@@ -54,3 +54,43 @@ err.nas.not_configured = Adresse, Kontoname und Passwort fehlen noch.
 stepup.for.nas.set_account = Das Passwort eines Administratorkontos deines NAS gehört zu den heiklen Dingen. Bestätige, dass du es bist, bevor es gespeichert wird.
 nas.permanent = Dauerverbindungen
 nas.permanent_hint = IP-Adressen von Geräten, die Freigaben dauernd verbunden halten, zum Beispiel der Heimserver (eine pro Zeile). Eine ruhende Verbindung von dort hält das NAS nicht wach; eine offene Datei oder Übertragung schon.
+
+nas.julos_host = JulOS-Rechner
+nas.julos_host_hint = Die Kennung des Rechners bei der Zentrale, auf dem der Host-Agent läuft (er kann Wake-on-LAN senden). Leer: Die App kann das NAS nicht wecken.
+nas.julos_person = JulOS-Person
+nas.julos_person_hint = Die Kennung der Person, der der Rechner bei der Zentrale gehört. Die Zentrale braucht sie bei jeder Anfrage an den Agenten.
+nas.wol_target = Wake-on-LAN-Ziel
+nas.wol_target_hint = Der Name des NAS in der Berechtigungsdatei des Agenten (die Zeile „wol nas ...“), meist nas.
+
+connect.scope.nas_status = Lesen, ob das NAS schläft, aufwacht oder wach ist, und seine Adresse
+connect.scope.nas_wake = Das NAS bitten, wach zu bleiben, oder es wecken (eine Anfrage mit Frist), nach den Regeln dieser App
+linkto.want.agent = Anfragen an den Host-Agenten senden (um das NAS mit Wake-on-LAN zu wecken)
+
+err.wake_not_allowed = Diese App darf das NAS nicht wecken (oder jetzt nicht).
+err.not_confirmed = Das NAS wird erst geweckt, nachdem eine Person die Taste zum Wecken gedrückt hat.
+err.quiet_hours = Diese App darf das NAS zu dieser Stunde nicht wecken.
+err.outside_care = Dieser Auftrag darf das NAS nur im Pflegefenster wecken.
+err.too_soon = Diese App hat das NAS vor kurzem geweckt. Später nochmal versuchen.
+err.daily_cap = Das NAS wurde so oft geweckt, wie die Tagesgrenze erlaubt. Jetzt weckt es nur noch die Taste in der NAS-App.
+err.paused = Die Automatik ist aus, darum wecken andere Apps das NAS nicht.
+err.lease_not_found = Diese App hat keine solche Anfrage mit Frist.
+err.lease.ended = Die Frist ist abgelaufen. Neu anfragen.
+err.lease.unchanged = Die Frist war schon abgelaufen.
+err.too_many_leases = Für diese App sind zu viele Fristen offen. Eine verlängern, statt neu zu fragen.
+err.nas.no_agent_right = Die Zentrale hat dieser App das Recht, Anfragen an den Host-Agenten zu senden, nicht gegeben. Neu mit der Zentrale verbinden und es ankreuzen.
+err.nas.hub_denied = Die Zentrale lehnt den Schlüssel dieser App ab. Neu mit der Zentrale verbinden.
+err.nas.hub_unreachable = Die Zentrale antwortet nicht, oder ihre Adresse ist nicht erlaubt. Die Verbindung zur Zentrale prüfen.
+err.nas.hub_busy = Die Zentrale hat zu viele Anfragen. In einem Moment nochmal versuchen.
+err.nas.host_not_found = Die Zentrale kennt den Rechner nicht, oder er gehört der Person nicht. JulOS-Rechner und -Person in den Einstellungen prüfen.
+err.nas.no_agent = Auf diesem Rechner ist kein Host-Agent eingerichtet.
+err.nas.agent_offline = Der Host-Agent auf dem Server ist nicht verbunden. Das NAS konnte nicht geweckt werden.
+err.nas.agent_bad_answer = Der Host-Agent hat so geantwortet, dass die Zentrale es nicht weitergeben konnte.
+err.nas.agent_timeout = Der Host-Agent hat nicht rechtzeitig geantwortet. Das NAS wurde vielleicht nicht geweckt.
+err.nas.waker_refused = Der Host-Agent erlaubt das Wecken dieses Ziels nicht. Die Zeile wol in seiner Berechtigungsdatei prüfen.
+err.nas.waker_busy = Der Host-Agent ist beschäftigt. In einem Moment nochmal versuchen.
+err.nas.waker_failed = Der Host-Agent konnte das Weckzeichen nicht senden.
+
+aitool.nas_wake.title = NAS wecken
+aitool.nas_wake.text = Die KI weckt das NAS für höchstens 10 Minuten, höchstens einmal pro Stunde und nur zwischen 07:00 und 23:00 Uhr. Die Grenzen der App gelten weiter.
+aitool.nas_release.title = NAS-Frist beenden
+aitool.nas_release.text = Die KI beendet die Frist, die sie gemacht hat, damit das NAS wieder schlafen darf.

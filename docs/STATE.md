@@ -1,6 +1,8 @@
 # State (hand-over)
 
 - 2026-12-13: M1 core is built on branch `m1` (from base v2.0.0): tables, sealed DSM account, pure logic (windows, leases, rates, sleep decision), Synology DSM 6.2 adapter behind `INasAdapter`, the 2-minute loop (`NasCycle`, off by default), and the two standard settings areas "NAS" and "Zugang" (`/settings/nas`, `/settings/nas/access`). Merged into `dev` only by the chief.
-- Not yet: no page besides those forms (Übersicht, Zeitfenster, Zugriffe, Verlauf wait for the owner's yes on the look); no `/api/nas/v1` door, no real waker (M2); no editor for windows (rows exist in the database and are read by the loop).
+- Not yet: no page besides those forms (Übersicht, Zeitfenster, Zugriffe, Verlauf wait for the owner's yes on the look); no editor for windows (rows exist in the database and are read by the loop).
 - Never run against the real NAS. Every DSM API name or field marked `zu pruefen on DSM 6.2.4` in `SynologyDsm62Adapter.cs` is to be checked with the owner (he types the account in himself). Not detected yet: a running DSM update or backup task (only scrub, rebuild and the like from the storage answer).
-- Next: M2 (waker through the JulOS agent, leases and rates wired to a door), PLAN.md 13. Mockups: `docs/mockups/*.html`.
+- Next: M3 (the question in Files), PLAN.md 13. Mockups: `docs/mockups/*.html`.
+- 2026-12-13, M2 on branch `m2` (from `m1`): door `/api/nas/v1` (status, leases, renew, end) behind the connect scopes `nas.status` and `nas.wake`; `JulosAgentWaker` through the hub's agent door (hub right `agent`; settings NAS: machine, person, target); the loop watches a sent wake (10 s, 5 min) and ends leases that ran out; tools `nas_status`, `nas_wake`, `nas_release`. How other apps call it: `docs/DEVELOPMENT.md`.
+- M2 not checked against anything real: no real hub, host agent or NAS was asked (fakes only). Still needs UI: Zugriffe (apps, rules, leases), Verlauf, a Wake button in the NAS app itself (the "own UI" verdict exists in `Rates`), editor for `rules`.
