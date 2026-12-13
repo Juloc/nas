@@ -1,5 +1,6 @@
 # State (hand-over)
 
-- 2026-12-13: the owner answered PLAN.md section 12 (DECISIONS 4 to 8); PLAN.md reworked for the DSM 6.2 Web API path (no helper script). On 2026-12-12 he asked for the function first, so other apps can build on it; mockup looks get a later round. Nothing built yet.
-- Next: M1 (PLAN.md 13) once base v2.0.0 is released (look up the tag live); Wake-on-LAN on the NAS still zu pruefen with the owner.
-- Mockups: `docs/mockups/*.html` (base kit look), shots in `docs/mockups/shots/`; `make.sh` renders them.
+- 2026-12-13: M1 core is built on branch `m1` (from base v2.0.0): tables, sealed DSM account, pure logic (windows, leases, rates, sleep decision), Synology DSM 6.2 adapter behind `INasAdapter`, the 2-minute loop (`NasCycle`, off by default), and the two standard settings areas "NAS" and "Zugang" (`/settings/nas`, `/settings/nas/access`). Merged into `dev` only by the chief.
+- Not yet: no page besides those forms (Übersicht, Zeitfenster, Zugriffe, Verlauf wait for the owner's yes on the look); no `/api/nas/v1` door, no real waker (M2); no editor for windows (rows exist in the database and are read by the loop).
+- Never run against the real NAS. Every DSM API name or field marked `zu pruefen on DSM 6.2.4` in `SynologyDsm62Adapter.cs` is to be checked with the owner (he types the account in himself). Not detected yet: a running DSM update or backup task (only scrub, rebuild and the like from the storage answer).
+- Next: M2 (waker through the JulOS agent, leases and rates wired to a door), PLAN.md 13. Mockups: `docs/mockups/*.html`.

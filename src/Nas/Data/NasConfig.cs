@@ -9,17 +9,17 @@ namespace Nas;
 public sealed record NasConfig(
     string Kind, string Address, string Mac, string Broadcast, string[] Shares, int DsmPort, bool DsmHttps, bool TrustOwnCert,
     string AccountName, bool HasPassword, bool Automatics, int MinAwakeMinutes, int GraceMinutes, int DailyWakeCap,
-    int CareFrom, int CareTo, DateOnly? SkipDate, DateTimeOffset? StayUntil, DateTimeOffset? AwakeSince, DateTimeOffset? LastActiveAt, string? LastError)
+    int CareFrom, int CareTo, DateOnly? SkipDate, DateTimeOffset? StayUntil, DateTimeOffset? AwakeSince, DateTimeOffset? LastActiveAt, string? LastError, string[] PermanentClients)
 {
     /// <summary>The columns <see cref="From"/> reads, in this order. The sealed password is never selected here.</summary>
     public const string Columns =
-        "kind, address, mac, broadcast, shares, dsm_port, dsm_https, trust_own_cert, account_name, password_sealed is not null, automatics, min_awake_minutes, grace_minutes, daily_wake_cap, care_from, care_to, skip_date, stay_until, awake_since, last_active_at, last_error";
+        "kind, address, mac, broadcast, shares, dsm_port, dsm_https, trust_own_cert, account_name, password_sealed is not null, automatics, min_awake_minutes, grace_minutes, daily_wake_cap, care_from, care_to, skip_date, stay_until, awake_since, last_active_at, last_error, permanent_clients";
 
     public static NasConfig From(Npgsql.NpgsqlDataReader r) => new(
         r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetFieldValue<string[]>(4), r.GetInt32(5), r.GetBoolean(6), r.GetBoolean(7),
         r.GetString(8), r.GetBoolean(9), r.GetBoolean(10), r.GetInt32(11), r.GetInt32(12), r.GetInt32(13), r.GetInt32(14), r.GetInt32(15),
         r.IsDBNull(16) ? null : DateOnly.FromDateTime(r.GetFieldValue<DateTime>(16)), r.IsDBNull(17) ? null : r.GetFieldValue<DateTimeOffset>(17),
-        r.IsDBNull(18) ? null : r.GetFieldValue<DateTimeOffset>(18), r.IsDBNull(19) ? null : r.GetFieldValue<DateTimeOffset>(19), r.IsDBNull(20) ? null : r.GetString(20));
+        r.IsDBNull(18) ? null : r.GetFieldValue<DateTimeOffset>(18), r.IsDBNull(19) ? null : r.GetFieldValue<DateTimeOffset>(19), r.IsDBNull(20) ? null : r.GetString(20), r.GetFieldValue<string[]>(21));
 
     /// <summary>Whether the app has what it needs to talk to the NAS at all: an address, an account and a password.</summary>
     public bool CanContact => Address.Length > 0 && AccountName.Length > 0 && HasPassword;

@@ -1,1 +1,55 @@
-# Die Texte der NAS-App (M1: nur die Standard-Einstellungen).
+# The texts of the NAS app (M1: the standard settings only). Every key is in de.txt and en.txt (I18N-01).
+settings.group.app = NAS
+settings.nas = NAS
+settings.nas_sub = Address, MAC, shares
+settings.nas_access = Access
+settings.nas_access_sub = Account, connection, automatics
+
+nas.title = NAS
+nas.place = Where the NAS is
+nas.address = Address
+nas.address_hint = A name or IP address on the home network, for example nas.example or 192.0.2.20.
+nas.mac = MAC address
+nas.mac_hint = For Wake-on-LAN, six pairs like 00:11:32:aa:bb:cc. May be empty.
+nas.broadcast = Broadcast address
+nas.broadcast_hint = The broadcast address of the home network, for example 192.0.2.255. May be empty.
+nas.dsm_port = DSM port
+nas.dsm_port_hint = Usually 5001 for HTTPS and 5000 for HTTP.
+nas.https = Use HTTPS
+nas.https_hint = Only then does the password travel to the NAS encrypted.
+nas.trust_cert = Accept the NAS's own certificate
+nas.trust_cert_hint = A NAS usually has a certificate it made itself. Turn this on on the home network only.
+nas.shares = Shares
+nas.shares_hint = One name per line, for example media and paperless.
+
+nas.access_title = Access
+nas.account = Account on the NAS
+nas.account_name = Account name
+nas.account_hint = A DSM account for this app only, in the administrators group, with no rights to applications or shares.
+nas.password = Password
+nas.password_new_hint = It is stored encrypted and never shown again.
+nas.password_stored_hint = Leave empty to keep the stored password. A new one replaces it.
+nas.password_stored = A password is stored. It is not shown.
+nas.password_missing = No password stored yet.
+nas.check = Connection
+nas.check_text = Logs in with the saved account and out again. It changes nothing on the NAS.
+nas.check_button = Check connection
+nas.check_ok = The NAS accepted the account and the password and may be read.
+nas.automatics = Automatics
+nas.automatics_label = Put the NAS to sleep automatically
+nas.automatics_hint = Off: the app never asks the NAS and never puts it to sleep. On: it checks every 2 minutes and puts the NAS to sleep outside the time windows.
+
+hint.nas_saved = NAS saved.
+hint.nas_access_saved = Access saved.
+hint.nas_automatics_saved = Automatics saved.
+
+err.nas.unreachable = The NAS does not answer. Check power and network, the address and the port.
+err.nas.auth_failed = The NAS refuses the account name or the password.
+err.nas.two_step = The account asks for a 2-step code. The app needs an account without 2-step sign-in.
+err.nas.denied = The account may not do this. It must be in the administrators group.
+err.nas.api_unsupported = The NAS does not offer a function the app needs (DSM 6.2 is expected).
+err.nas.unknown_answer = The NAS answered in a form the app does not understand.
+err.nas.not_configured = The address, the account name and the password are still missing.
+stepup.for.nas.set_account = The password of an administrator account on your NAS is a sensitive thing. Confirm it is you before it is saved.
+nas.permanent = Permanent connections
+nas.permanent_hint = IP addresses of devices that keep shares connected all the time, for example the home server (one per line). An idle connection from there does not keep the NAS awake; an open file or a transfer does.

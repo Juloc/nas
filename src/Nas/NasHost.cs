@@ -31,6 +31,9 @@ public static class NasHost
         Places =
         [
             new("/settings", "settings.title", "sliders", Permissions.Session, Foot: true) { NotInSettingsMenu = true },
+            // the two settings areas of the app (decision 422): where the NAS is, and the account the app uses on it; an administrator only
+            new(NasPlacePage.Address, "settings.nas", "database", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.nas_sub"),
+            new(NasAccessPage.Address, "settings.nas_access", "key", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.nas_access_sub"),
         ],
         Roles = [new(Roles.Admin, new Localized("Administrator", "Administration"))],
     };
@@ -45,6 +48,11 @@ public static class NasHost
         configure?.Invoke(builder);
         var definition = options is null ? Options : options(Options);
         builder.Services.AddSingleton<NasStore>();
+        builder.Services.AddSingleton<NasAdapters>();
+        builder.Services.AddSingleton<ICycleStore, PgCycleStore>();
+        builder.Services.AddSingleton<IWaker, RecordingWaker>();      // the real waker is milestone 2 (a request of the JulOS agent); until then nothing is sent
+        builder.Services.AddSingleton(sp => new NasCycle(sp.GetRequiredService<ICycleStore>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default));
+        builder.Services.AddHostedService<NasLoop>();
         builder.AddBase(definition);
         var app = builder.Build();
         app.UseBase();

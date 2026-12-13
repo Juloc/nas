@@ -29,10 +29,19 @@ public static partial class NasInput
     public static string[] ParseShares(string text) =>
         [.. text.Split(['\n', '\r', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal)];
 
-    public sealed record Place(string Address, string Mac, string Broadcast, int DsmPort, bool DsmHttps, bool TrustOwnCert, string[] Shares);
+    /// <summary>
+    /// A client address as the app compares it: an IP address in its plain form (an IPv4 address inside an IPv6 one is the IPv4 address), or null when the text is no IP address. DSM may name a client by host name in "from"; such a value never matches the list.
+    /// </summary>
+    public static string? NormalizeClient(string s)
+    {
+        if (!IPAddress.TryParse(s.Trim(), out var ip)) return null;
+        return (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString();
+    }
+
+    public sealed record Place(string Address, string Mac, string Broadcast, int DsmPort, bool DsmHttps, bool TrustOwnCert, string[] Shares, string[] PermanentClients);
 
     /// <summary>The area "NAS": an empty address, MAC or broadcast is allowed (not set yet); a given one must be valid.</summary>
-    public static (Place Value, Validator Check) CleanPlace(string? address, string? mac, string? broadcast, int? port, bool https, bool trust, string? shares)
+    public static (Place Value, Validator Check) CleanPlace(string? address, string? mac, string? broadcast, int? port, bool https, bool trust, string? shares, string? permanentClients = null)
     {
         var v = new Validator();
         var a = v.OptionalText("address", address, 253);
@@ -44,7 +53,9 @@ public static partial class NasInput
         var p = v.Int("dsm_port", port, 1, 65535);
         var list = ParseShares(shares ?? "");
         if (list.Length > 20 || list.Any(s => !SharePattern().IsMatch(s))) v.Fail("shares", Validator.NotValid);
-        return (new Place(a, m, b, p, https, trust, list), v);
+        var clients = ParseShares(permanentClients ?? "").Select(NormalizeClient).ToList();
+        if (clients.Count > 20 || clients.Any(c => c is null)) v.Fail("permanent_clients", Validator.NotValid);
+        return (new Place(a, m, b, p, https, trust, list, [.. clients.OfType<string>().Distinct()]), v);
     }
 
     public sealed record Access(string AccountName, string? NewPassword);
