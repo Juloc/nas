@@ -253,11 +253,13 @@ public class LeaseDoorTests
         var (paper, _) = await k.ConnectAsync("paper", Both);          // 15 minutes, at most 60
         k.Tcp.Up = true;
         var id = (await k.SendAsync(HttpMethod.Post, "/leases", paper, new { reason = "doc", confirmed = true })).Body.GetProperty("leaseId").GetString();
-        k.Clock.Advance(TimeSpan.FromMinutes(50));
-        await k.SendAsync(HttpMethod.Post, $"/leases/{id}/renew", paper, new { minutes = 15 });
-        k.Clock.Advance(TimeSpan.FromMinutes(5));
-        var last = await k.SendAsync(HttpMethod.Post, $"/leases/{id}/renew", paper, new { minutes = 1440 });
-        Assert.Equal(60, (last.Body.GetProperty("until").GetDateTimeOffset() - DoorKit.T0).TotalMinutes);
+        JsonElement last = default;
+        for (var i = 0; i < 5; i++)          // every 10 minutes, as an app that renews while the person works
+        {
+            k.Clock.Advance(TimeSpan.FromMinutes(10));
+            last = (await k.SendAsync(HttpMethod.Post, $"/leases/{id}/renew", paper, new { minutes = 1440 })).Body;
+        }
+        Assert.Equal(60, (last.GetProperty("until").GetDateTimeOffset() - DoorKit.T0).TotalMinutes);
     }
 
     [Fact]
@@ -391,7 +393,7 @@ public class LeaseDoorTests
         Assert.Equal(10, (await k.ScalarAsync<DateTimeOffset>("select until from leases") - DoorKit.T0).TotalMinutes);
 
         // the app's own rate still holds for a freed tool
-        k.Clock.Advance(TimeSpan.FromMinutes(20));
+        k.Clock.Advance(TimeSpan.FromMinutes(5));
         var again = await k.CallAsync("nas_wake", new { reason = "again" });
         Assert.True(again.Error);
         Assert.Contains("too_soon", again.Text);

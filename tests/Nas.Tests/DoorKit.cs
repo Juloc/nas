@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Base.Accounts;
 using Base.Core;
+using Base.Service;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -98,6 +99,7 @@ internal sealed class DoorKit : IAsyncDisposable
         await using var cmd = Db.CreateCommand(sql);
         foreach (var a in args) cmd.Parameters.Add(new NpgsqlParameter { Value = a });
         var v = await cmd.ExecuteScalarAsync();
+        if (v is DateTime d) v = new DateTimeOffset(d.ToUniversalTime());
         return v is null or DBNull ? default : (T)v;
     }
 

@@ -220,9 +220,9 @@ public class SynologyAdapterTests
     }
 
     [Fact]
-    public async Task The_waker_of_milestone_1_never_pretends_to_wake()
+    public async Task The_no_waker_never_pretends_to_wake()
     {
-        var r = await new NoWaker().WakeAsync("00:11:32:aa:bb:cc", "192.0.2.255", default);
+        var r = await new NoWaker().WakeAsync(new WakeTarget("00000000-0000-7000-8000-0000000000b1", "p", "nas"), default);
         Assert.False(r.Ok);
         Assert.Equal(NasErrors.NoWaker, r.Error!.Code);
     }

@@ -66,7 +66,7 @@ public class JulosAgentWakerTests
     [InlineData(HttpStatusCode.OK, "{\"body\":{\"sent\":true}}", NasErrors.UnknownAnswer)]
     public async Task Every_answer_of_the_hub_and_the_agent_becomes_a_clear_code_and_never_a_crash(HttpStatusCode status, string body, string code)
     {
-        var r = await Make(Answer(status, body.Replace("}", ",\"leak\":\"" + Leak + "\"}"))).WakeAsync(Target, default);
+        var r = await Make(Answer(status, body.StartsWith('{') ? body[..^1] + ",\"leak\":\"" + Leak + "\"}" : body)).WakeAsync(Target, default);
         Assert.False(r.Ok);
         Assert.Equal(code, r.Error!.Code);
         Assert.Equal(ErrorKind.Unavailable, r.Error.Kind);
