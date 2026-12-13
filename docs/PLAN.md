@@ -122,7 +122,7 @@ When a step needs the NAS and `status` says asleep, the app shows a **blocking d
 - When the NAS is in its minimum time or a window, no question: it is awake.
 - Per app: **Files** asks when a NAS place is opened; **Paper** asks when it needs a document, because the documents stay on the NAS (DECISIONS 6); **Jularr** queues imports for the next window and asks only on "Jetzt verschieben". Jularr, School Notes and Finance are paused; this section only says how they will use it.
 
-This dialog and its progress is a shared part: requested from base (section 11), built as a marked stopgap in the first app that needs it if base does not have it yet (C-14).
+This dialog and its progress is a shared part that base builds (section 11); no app builds its own copy or a stopgap (the owner's order of 2026-12-13). Files' question waits for base's part.
 
 ## 10. Living with a sleeping NAS (the server side)
 
@@ -156,7 +156,7 @@ Today the server mounts two CIFS shares of the NAS with systemd automount (soft)
 
 1. **M1 NAS and windows:** app from base (`new-app.sh`), Synology adapter (DSM 6.2 Web API) with probe, facts and shutdown, the Zugang settings, windows and the sleep decision, history, Übersicht and Zeitfenster. Test on the real NAS with the owner (he types the account into the app; nothing typed by a chat).
 2. **M2 Wake:** waker through the JulOS agent, leases and rates, door `/api/nas/v1`, Zugriffe page.
-3. **M3 The question in Files:** connect Files, the wake dialog (base part or stopgap).
+3. **M3 The question in Files:** connect Files, the wake dialog (base's part only).
 4. **M4 AI:** tool door tools, freed by the owner.
 5. **M5 Server side:** Paperless local plus nightly copy, media buffer, mount options (with the Docker-App chat, after the owner's yes).
 6. Later: other adapters, power figures from a smart plug (Home Assistant).

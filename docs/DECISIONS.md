@@ -10,3 +10,6 @@ One sentence per decision, with its reason (C-11).
 6. Paperless documents stay on the NAS, and Paperless wakes it (after the question) when it needs them (owner's answer, 2026-12-13).
 7. The first NAS is a DS412+ on DSM 6.2.4 (the last DSM this model gets), so the Synology adapter targets the DSM 6.2 Web API first, because that is what the owner's NAS runs.
 8. Media buffer and the AI rate stay at the plan's defaults (PLAN.md 12, points 5 and 6) until the owner changes them.
+9. No stopgap, workaround or copy of a base part in this app; a missing part goes to the base chief and the app waits for base's tag (the owner's order, 2026-12-13), because correct beats fast.
+10. The first release comes only together with Files' "NAS aufwecken?" and the AI tools (the owner's answer, 2026-12-13).
+11. The pages are built from base parts; a missing part is proposed to base (the owner's answer, 2026-12-13).
