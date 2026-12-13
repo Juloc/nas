@@ -1,0 +1,4 @@
+# What a model reads about the tools of this app (TOOL-01). English only, written for a model: what the tool does and when to use it.
+# One line per tool, the key is the name of the tool (the class name in snake case); "tool.argument = text" describes one argument.
+# A tool without a line here stops the start, and so does a line for a tool or an argument that does not exist.
+# The NAS app has no tool yet (the tool door is milestone 4 of docs/PLAN.md).
