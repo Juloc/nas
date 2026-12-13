@@ -47,7 +47,12 @@ public class NasSecretTests
         await using var kit = await AppKit.StartAsync(background: false);
         var db = kit.App.Services.GetRequiredService<NpgsqlDataSource>();
         var store = kit.App.Services.GetRequiredService<NasStore>();
-        await db.InTransactionAsync(async (conn, tx) => await store.SaveAccessAsync(SqlTx.Over(conn, tx), new NasInput.Access("nas-app", Password), default));
+        await db.InTransactionAsync(async (conn, tx) =>
+        {
+            var t = SqlTx.Over(conn, tx);
+            await NasStore.SavePlaceAsync(t, new NasInput.Place("192.0.2.20", "", "", 5001, true, true, ["media"], []), default);     // without an address nothing opens (CanContact)
+            await store.SaveAccessAsync(t, new NasInput.Access("nas-app", Password), default);
+        });
         await db.InTransactionAsync(async (conn, tx) => await store.SaveAccessAsync(SqlTx.Over(conn, tx), new NasInput.Access("renamed", null), default));
         Assert.Equal(Password, await Open(db, store));
         await db.InTransactionAsync(async (conn, tx) => await store.SaveAccessAsync(SqlTx.Over(conn, tx), new NasInput.Access("", null), default));

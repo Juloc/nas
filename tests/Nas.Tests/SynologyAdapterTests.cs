@@ -147,7 +147,7 @@ public class SynologyAdapterTests
         Assert.Equal(NasErrors.UnknownAnswer, (await adapter.FactsAsync(default)).Error!.Code);
         dsm.Override = (api, _) => api == "SYNO.API.Info" ? "this is not json" : null;
         Assert.Equal(NasErrors.UnknownAnswer, (await adapter.FactsAsync(default)).Error!.Code);
-        dsm.Override = (api, _) => api == "SYNO.API.Info" ? "{}" : null;
+        dsm.Override = (api, _) => api == "SYNO.API.Info" ? FakeDsm.Ok("{}") : null;          // a valid answer that lists no API
         Assert.Equal(NasErrors.ApiUnsupported, (await adapter.FactsAsync(default)).Error!.Code);
     }
 
