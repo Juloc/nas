@@ -49,6 +49,7 @@ err.nas.two_step = The account asks for a 2-step code. The app needs an account 
 err.nas.denied = The account may not do this. It must be in the administrators group.
 err.nas.api_unsupported = The NAS does not offer a function the app needs (DSM 6.2 is expected).
 err.nas.unknown_answer = The NAS answered in a form the app does not understand.
+err.nas.no_waker = No waker is set up. The NAS cannot be woken from the app yet.
 err.nas.not_configured = The address, the account name and the password are still missing.
 stepup.for.nas.set_account = The password of an administrator account on your NAS is a sensitive thing. Confirm it is you before it is saved.
 nas.permanent = Permanent connections

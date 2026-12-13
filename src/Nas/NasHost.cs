@@ -50,7 +50,7 @@ public static class NasHost
         builder.Services.AddSingleton<NasStore>();
         builder.Services.AddSingleton<NasAdapters>();
         builder.Services.AddSingleton<ICycleStore, PgCycleStore>();
-        builder.Services.AddSingleton<IWaker, RecordingWaker>();      // the real waker is milestone 2 (a request of the JulOS agent); until then nothing is sent
+        builder.Services.AddSingleton<IWaker, NoWaker>();      // the real waker is milestone 2 (a request of the JulOS agent); until then it says "kein Wecker eingerichtet" and wakes nothing
         builder.Services.AddSingleton(sp => new NasCycle(sp.GetRequiredService<ICycleStore>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default));
         builder.Services.AddHostedService<NasLoop>();
         builder.AddBase(definition);

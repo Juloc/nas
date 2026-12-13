@@ -37,29 +37,25 @@ public interface INasAdapter
 public static class NasErrors
 {
     public const string Unreachable = "nas.unreachable", AuthFailed = "nas.auth_failed", TwoStep = "nas.two_step", Denied = "nas.denied",
-        ApiUnsupported = "nas.api_unsupported", UnknownAnswer = "nas.unknown_answer", NotConfigured = "nas.not_configured";
+        ApiUnsupported = "nas.api_unsupported", UnknownAnswer = "nas.unknown_answer", NotConfigured = "nas.not_configured", NoWaker = "nas.no_waker";
 
     public static Error Of(string code, string message) => new(ErrorKind.Unavailable, code, message);
 }
 
-/// <summary>The waker (PLAN 5): sends the magic packet. The real one is milestone 2 (the JulOS agent); M1 has only <see cref="RecordingWaker"/>.</summary>
+/// <summary>The waker (PLAN 5): sends the magic packet. The real one is milestone 2 (the JulOS agent); M1 has only <see cref="NoWaker"/>.</summary>
 public interface IWaker
 {
     Task<Result<None>> WakeAsync(string mac, string broadcast, CancellationToken ct);
 }
 
-/// <summary>A waker that sends nothing and remembers what it was asked (for the tests and until the JulOS agent's request exists).</summary>
-public sealed class RecordingWaker : IWaker
+/// <summary>
+/// The waker of milestone 1: none is set up, so it never pretends to wake anything. It answers with the error <see cref="NasErrors.NoWaker"/> ("kein Wecker eingerichtet"); the real waker is milestone 2 (a request of the JulOS agent).
+/// A test uses its own fake that records.
+/// </summary>
+public sealed class NoWaker : IWaker
 {
-    private readonly List<(string Mac, string Broadcast)> _calls = [];
-
-    public IReadOnlyList<(string Mac, string Broadcast)> Calls { get { lock (_calls) return [.. _calls]; } }
-
-    public Task<Result<None>> WakeAsync(string mac, string broadcast, CancellationToken ct)
-    {
-        lock (_calls) _calls.Add((mac, broadcast));
-        return Task.FromResult<Result<None>>(new None());
-    }
+    public Task<Result<None>> WakeAsync(string mac, string broadcast, CancellationToken ct) =>
+        Task.FromResult<Result<None>>(NasErrors.Of(NasErrors.NoWaker, "No waker is set up."));
 }
 
 /// <summary>A TCP connect with a time limit, behind an interface so a test needs no network.</summary>

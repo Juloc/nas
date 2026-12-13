@@ -220,11 +220,11 @@ public class SynologyAdapterTests
     }
 
     [Fact]
-    public async Task The_recording_waker_remembers_and_sends_nothing()
+    public async Task The_waker_of_milestone_1_never_pretends_to_wake()
     {
-        var waker = new RecordingWaker();
-        Assert.True((await waker.WakeAsync("00:11:32:aa:bb:cc", "192.0.2.255", default)).Ok);
-        Assert.Equal([("00:11:32:aa:bb:cc", "192.0.2.255")], waker.Calls);
+        var r = await new NoWaker().WakeAsync("00:11:32:aa:bb:cc", "192.0.2.255", default);
+        Assert.False(r.Ok);
+        Assert.Equal(NasErrors.NoWaker, r.Error!.Code);
     }
 
     [Fact]
