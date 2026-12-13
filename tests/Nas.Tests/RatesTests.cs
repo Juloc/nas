@@ -1,0 +1,113 @@
+namespace Nas.Tests;
+
+public class RatesTests
+{
+    private static readonly TimeZoneInfo Utc = TimeZoneInfo.Utc;
+    private static DateTimeOffset At(int h, int m = 0, int day = 14) => new(2026, 12, day, h, m, 0, TimeSpan.Zero);
+
+    private static readonly WakeRule Ai = new("ai", WakeKind.Auto, 60, 7 * 60, 23 * 60);
+    private static readonly WakeRule Files = new("files", WakeKind.Ask, 0, 0, 0);
+    private static readonly WakeRule Care = new("care", WakeKind.Own, 0, 0, 0);
+    private static readonly WakeHistory None = new(null, 0);
+
+    private static WakeAsk Ask(string app, bool confirmed = false, bool ui = false, bool awake = false, bool on = true, bool care = false) => new(app, confirmed, ui, awake, on, care);
+
+    [Fact]
+    public void An_ask_app_without_the_click_is_refused_and_with_it_allowed()
+    {
+        Assert.Equal(WakeCodes.NotConfirmed, Rates.Check(Files, Ask("files"), None, At(12), Utc, 12).Code);
+        Assert.True(Rates.Check(Files, Ask("files", confirmed: true), None, At(12), Utc, 12).Allowed);
+    }
+
+    [Fact]
+    public void An_ask_app_is_refused_without_the_click_even_when_the_nas_is_awake()
+    {
+        Assert.False(Rates.Check(Files, Ask("files", awake: true), None, At(12), Utc, 12).Allowed);
+    }
+
+    [Fact]
+    public void The_ai_may_wake_without_a_click()
+    {
+        Assert.True(Rates.Check(Ai, Ask("ai"), None, At(12), Utc, 12).Allowed);
+    }
+
+    [Fact]
+    public void The_ai_rate_is_once_in_60_minutes()
+    {
+        var last = At(12);
+        var at59 = Rates.Check(Ai, Ask("ai"), new WakeHistory(last, 1), At(12, 59), Utc, 12);
+        Assert.False(at59.Allowed);
+        Assert.Equal(WakeCodes.TooSoon, at59.Code);
+        Assert.Equal(60, at59.RetryAfterSeconds);
+        Assert.True(Rates.Check(Ai, Ask("ai"), new WakeHistory(last, 1), At(13, 0), Utc, 12).Allowed);   // exactly 60 minutes
+        Assert.True(Rates.Check(Ai, Ask("ai"), new WakeHistory(last, 1), At(13, 1), Utc, 12).Allowed);   // 61 minutes
+    }
+
+    [Fact]
+    public void The_ai_rate_also_holds_when_the_nas_is_already_awake()
+    {
+        Assert.False(Rates.Check(Ai, Ask("ai", awake: true), new WakeHistory(At(12), 0), At(12, 30), Utc, 12).Allowed);
+    }
+
+    [Fact]
+    public void The_ai_may_only_ask_from_07_to_23()
+    {
+        Assert.Equal(WakeCodes.QuietHours, Rates.Check(Ai, Ask("ai"), None, At(6, 59), Utc, 12).Code);
+        Assert.True(Rates.Check(Ai, Ask("ai"), None, At(7, 0), Utc, 12).Allowed);
+        Assert.True(Rates.Check(Ai, Ask("ai"), None, At(22, 59), Utc, 12).Allowed);
+        Assert.Equal(WakeCodes.QuietHours, Rates.Check(Ai, Ask("ai"), None, At(23, 0), Utc, 12).Code);
+        Assert.Equal(WakeCodes.QuietHours, Rates.Check(Ai, Ask("ai"), None, At(3, 0), Utc, 12).Code);
+    }
+
+    [Fact]
+    public void Quiet_hours_use_the_local_clock()
+    {
+        var plus2 = TimeZoneInfo.CreateCustomTimeZone("t", TimeSpan.FromHours(2), "t", "t");
+        Assert.Equal(WakeCodes.QuietHours, Rates.Check(Ai, Ask("ai"), None, At(21, 30), plus2, 12).Code);   // 23:30 there
+        Assert.True(Rates.Check(Ai, Ask("ai"), None, At(5, 30), plus2, 12).Allowed);                       // 07:30 there
+    }
+
+    [Fact]
+    public void Hours_over_midnight_are_understood()
+    {
+        Assert.True(Rates.InHours(23 * 60 + 30, 22 * 60, 6 * 60));
+        Assert.True(Rates.InHours(5 * 60, 22 * 60, 6 * 60));
+        Assert.False(Rates.InHours(12 * 60, 22 * 60, 6 * 60));
+    }
+
+    [Fact]
+    public void The_daily_cap_stops_a_real_wake_and_says_when_it_ends()
+    {
+        var v = Rates.Check(Files, Ask("files", confirmed: true), new WakeHistory(null, 12), At(22), Utc, 12);
+        Assert.Equal(WakeCodes.DailyCap, v.Code);
+        Assert.Equal(2 * 3600, v.RetryAfterSeconds);
+        Assert.True(Rates.Check(Files, Ask("files", confirmed: true), new WakeHistory(null, 11), At(22), Utc, 12).Allowed);
+    }
+
+    [Fact]
+    public void The_daily_cap_does_not_stop_a_lease_on_a_nas_that_is_awake_and_the_own_button_passes_it()
+    {
+        Assert.True(Rates.Check(Files, Ask("files", confirmed: true, awake: true), new WakeHistory(null, 12), At(22), Utc, 12).Allowed);
+        Assert.True(Rates.Check(Files, Ask("nas", ui: true), new WakeHistory(null, 40), At(22), Utc, 12).Allowed);
+    }
+
+    [Fact]
+    public void With_the_automatics_off_a_real_wake_is_refused_as_paused()
+    {
+        Assert.Equal(WakeCodes.Paused, Rates.Check(Files, Ask("files", confirmed: true, on: false), None, At(12), Utc, 12).Code);
+        Assert.True(Rates.Check(Files, Ask("files", confirmed: true, on: false, awake: true), None, At(12), Utc, 12).Allowed);
+    }
+
+    [Fact]
+    public void A_job_of_the_care_window_wakes_only_inside_it()
+    {
+        Assert.Equal(WakeCodes.OutsideCare, Rates.Check(Care, Ask("care"), None, At(3), Utc, 12).Code);
+        Assert.True(Rates.Check(Care, Ask("care", care: true), None, At(3), Utc, 12).Allowed);
+    }
+
+    [Fact]
+    public void An_unknown_app_is_not_allowed()
+    {
+        Assert.Equal(WakeCodes.NotAllowed, Rates.Check(null, Ask("stranger", confirmed: true), None, At(12), Utc, 12).Code);
+    }
+}
