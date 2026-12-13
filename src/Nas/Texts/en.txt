@@ -75,7 +75,6 @@ err.too_soon = This app woke the NAS a short while ago. Try again later.
 err.daily_cap = The NAS was woken as often as the daily limit allows. Only the button in the NAS app wakes it now.
 err.paused = The automatics are off, so the NAS is not woken by other apps.
 err.lease_not_found = There is no such lease of this app.
-err.lease.ended = The lease has ended. Ask again.
 err.lease.unchanged = The lease had ended already.
 err.too_many_leases = Too many leases are open for this app. Renew one instead of asking again.
 err.nas.no_agent_right = The hub has not given this app the right to send requests to the host agent. Connect to the hub again and tick it.

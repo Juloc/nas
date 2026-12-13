@@ -75,7 +75,6 @@ err.too_soon = Diese App hat das NAS vor kurzem geweckt. Später nochmal versuch
 err.daily_cap = Das NAS wurde so oft geweckt, wie die Tagesgrenze erlaubt. Jetzt weckt es nur noch die Taste in der NAS-App.
 err.paused = Die Automatik ist aus, darum wecken andere Apps das NAS nicht.
 err.lease_not_found = Diese App hat keine solche Anfrage mit Frist.
-err.lease.ended = Die Frist ist abgelaufen. Neu anfragen.
 err.lease.unchanged = Die Frist war schon abgelaufen.
 err.too_many_leases = Für diese App sind zu viele Fristen offen. Eine verlängern, statt neu zu fragen.
 err.nas.no_agent_right = Die Zentrale hat dieser App das Recht, Anfragen an den Host-Agenten zu senden, nicht gegeben. Neu mit der Zentrale verbinden und es ankreuzen.
