@@ -18,8 +18,10 @@ public sealed class PgCycleStore(NpgsqlDataSource db, NasStore store) : ICycleSt
 
     public Task SaveFactsAsync(DateTimeOffset at, NasFacts facts, CancellationToken ct) => Write(t => NasStore.SaveFactsAsync(t, at, facts, ct).AsTask(), ct);
 
-    public Task SaveStateAsync(DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, CancellationToken ct) =>
-        Write(t => NasStore.SaveStateAsync(t, awakeSince, lastActiveAt, probedAt, lastError, ct).AsTask(), ct);
+    public Task SaveStateAsync(DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, CancellationToken ct) =>
+        Write(t => NasStore.SaveStateAsync(t, awakeSince, lastActiveAt, probedAt, lastError, reasons, ct).AsTask(), ct);
+
+    public Task ClearWakeAsync(int? observedSeconds, CancellationToken ct) => Write(t => NasStore.ClearWakeAsync(t, observedSeconds, ct).AsTask(), ct);
 
     public Task EndLeaseAsync(Guid id, DateTimeOffset at, string reason, CancellationToken ct) => Write(t => NasStore.EndLeaseAsync(t, id, at, reason, ct).AsTask(), ct);
 

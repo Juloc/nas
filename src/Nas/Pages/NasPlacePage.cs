@@ -23,7 +23,7 @@ public sealed class NasPlacePage(ReadNasSettings read, SaveNasPlace save) : Page
     public override async ValueTask<PageResult> Post(PageContext c, FormData form)
     {
         int? port = int.TryParse(form.Get("dsm_port"), out var p) ? p : null;
-        var result = await c.Run(save, new NasPlaceInput(form.Get("address"), form.Get("mac"), form.Get("broadcast"), port, form.Get("dsm_https") == "1", form.Get("trust_own_cert") == "1", form.Get("shares"), form.Get("permanent_clients")));
+        var result = await c.Run(save, new NasPlaceInput(form.Get("address"), form.Get("mac"), form.Get("broadcast"), port, form.Get("dsm_https") == "1", form.Get("trust_own_cert") == "1", form.Get("shares"), form.Get("permanent_clients"), form.Get("julos_host"), form.Get("julos_person"), form.Get("wol_target")));
         return result.Ok ? PageResult.Redirect(Address, "hint.nas_saved") : PageResult.From(result.Error!);
     }
 
@@ -40,7 +40,10 @@ public sealed class NasPlacePage(ReadNasSettings read, SaveNasPlace save) : Page
                 new FormSwitch("dsm_https", "nas.https", Form, _cfg.DsmHttps, "nas.https_hint"),
                 new FormSwitch("trust_own_cert", "nas.trust_cert", Form, _cfg.TrustOwnCert, "nas.trust_cert_hint"),
                 new FormControl("shares", "nas.shares", Form, ControlKind.Multiline, 2000, string.Join('\n', _cfg.Shares)).Hint("nas.shares_hint"),
-                new FormControl("permanent_clients", "nas.permanent", Form, ControlKind.Multiline, 1000, string.Join('\n', _cfg.PermanentClients)).Hint("nas.permanent_hint")) { Id = id }));
+                new FormControl("permanent_clients", "nas.permanent", Form, ControlKind.Multiline, 1000, string.Join('\n', _cfg.PermanentClients)).Hint("nas.permanent_hint"),
+                new FormControl("julos_host", "nas.julos_host", Form, ControlKind.Text, 36, _cfg.JulosHost).Hint("nas.julos_host_hint").Raw().Hints("off"),
+                new FormControl("julos_person", "nas.julos_person", Form, ControlKind.Text, 80, _cfg.JulosPerson).Hint("nas.julos_person_hint").Raw().Hints("off"),
+                new FormControl("wol_target", "nas.wol_target", Form, ControlKind.Text, 32, _cfg.WolTarget).Hint("nas.wol_target_hint").Raw().Hints("off")) { Id = id }));
         page.Add(new ActionBar(null, null, new LinkButton("/settings", "common.cancel", ButtonKind.Quiet) { IconName = Ic.X }, new Button("common.save") { FormId = id, IconName = Ic.Check }) { Pill = true, ShowOnChangeOf = id });
     }
 }

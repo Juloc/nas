@@ -13,18 +13,20 @@ public class NasCycleTests
         public List<(string Kind, string App, string Detail)> Events { get; } = [];
         public List<string> Ended { get; } = [];
         public NasFacts? SavedFacts;
-        public (DateTimeOffset? AwakeSince, DateTimeOffset? LastActive, string? Error)? State;
+        public (DateTimeOffset? AwakeSince, DateTimeOffset? LastActive, string? Error, string Reasons)? State;
+        public List<int?> WakesCleared { get; } = [];
 
         public Task<CycleSnapshot> LoadAsync(CancellationToken ct) => Task.FromResult(snapshot(Loads++));
         public Task SaveFactsAsync(DateTimeOffset at, NasFacts facts, CancellationToken ct) { SavedFacts = facts; return Task.CompletedTask; }
-        public Task SaveStateAsync(DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, CancellationToken ct) { State = (awakeSince, lastActiveAt, lastError); return Task.CompletedTask; }
+        public Task SaveStateAsync(DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, CancellationToken ct) { State = (awakeSince, lastActiveAt, lastError, reasons); return Task.CompletedTask; }
+        public Task ClearWakeAsync(int? observedSeconds, CancellationToken ct) { WakesCleared.Add(observedSeconds); return Task.CompletedTask; }
         public Task EndLeaseAsync(Guid id, DateTimeOffset at, string reason, CancellationToken ct) { Ended.Add(reason); return Task.CompletedTask; }
         public Task AddEventAsync(DateTimeOffset at, string kind, string app, string person, string detail, CancellationToken ct) { Events.Add((kind, app, detail)); return Task.CompletedTask; }
     }
 
-    private static NasConfig Config(bool automatics = true, DateTimeOffset? awakeSince = null, string? lastError = null, DateTimeOffset? lastActive = null) =>
+    private static NasConfig Config(bool automatics = true, DateTimeOffset? awakeSince = null, string? lastError = null, DateTimeOffset? lastActive = null, DateTimeOffset? wakeSentAt = null, bool noAwake = false) =>
         new("synology-dsm62", "192.0.2.20", "00:11:32:aa:bb:cc", "192.0.2.255", ["media"], 5001, true, true, "nas-app", true, automatics, 30, 10, 12, 180, 225, null, null,
-            awakeSince ?? T0.AddHours(-3), lastActive ?? T0.AddHours(-1), lastError, []);
+            noAwake ? null : awakeSince ?? T0.AddHours(-3), lastActive ?? T0.AddHours(-1), lastError, [], WakeSentAt: wakeSentAt, WakeApp: "files", WakePerson: "person-1");
 
     private static NasConnection Conn => new("192.0.2.20", 5001, true, true, "nas-app", new NasSecret(FakeDsm.Password));
 
@@ -182,5 +184,62 @@ public class NasCycleTests
         await cycle.RunOnceAsync(default);
         Assert.Contains("expired", store.Ended);
         Assert.Contains(("lease", "files", "expired"), store.Events);
+    }
+
+    [Fact]
+    public async Task A_wake_that_was_sent_is_watched_while_the_nas_is_down_and_nothing_is_logged_in_to()
+    {
+        var (cycle, store, dsm, _) = Make(_ => Snap(Config(noAwake: true, wakeSentAt: T0.AddMinutes(-2))), open: [445]);          // only one of the two ports answers
+        Assert.Equal(NasCycle.Waking, (await cycle.RunOnceAsync(default)).Code);
+        Assert.Empty(dsm.Requests);
+        Assert.Empty(store.WakesCleared);
+        Assert.DoesNotContain(store.Events, e => e.Kind == "wake");
+    }
+
+    [Fact]
+    public async Task A_wake_that_gets_no_answer_in_five_minutes_is_given_up_with_an_event()
+    {
+        var (cycle, store, _, _) = Make(_ => Snap(Config(noAwake: true, wakeSentAt: T0.AddMinutes(-5))), open: []);
+        Assert.Equal(NasCycle.Down, (await cycle.RunOnceAsync(default)).Code);
+        Assert.Contains(("wake", "files", "timeout"), store.Events);
+        Assert.Equal([(int?)null], store.WakesCleared);
+    }
+
+    [Fact]
+    public async Task When_both_ports_answer_after_a_wake_the_event_names_who_and_how_long_and_the_minimum_awake_time_starts_now()
+    {
+        var (cycle, store, dsm, _) = Make(_ => Snap(Config(noAwake: true, wakeSentAt: T0.AddSeconds(-95))));
+        var r = await cycle.RunOnceAsync(default);
+        Assert.Equal(NasCycle.Stayed, r.Code);
+        Assert.Contains(("wake", "files", "up:95"), store.Events);
+        Assert.Equal([(int?)95], store.WakesCleared);
+        Assert.Equal(T0, store.State!.Value.AwakeSince);
+        Assert.Contains(SleepDecision.MinAwake, r.Verdict!.Reasons);
+        Assert.False(ShutDown(dsm));
+    }
+
+    [Fact]
+    public async Task A_lease_that_ran_out_ends_also_while_the_nas_is_down_or_the_automatics_are_off_and_nothing_is_sent()
+    {
+        var old = Leases.Create(new LeaseRule(30, 120), "files", "Ines", "folder", null, T0.AddHours(-2), Guid.NewGuid());
+        var (down, downStore, _, _) = Make(_ => Snap(leases: [old]), open: []);
+        await down.RunOnceAsync(default);
+        Assert.Contains("expired", downStore.Ended);
+        var (off, offStore, dsm, tcp) = Make(_ => Snap(Config(automatics: false), leases: [old]));
+        await off.RunOnceAsync(default);
+        Assert.Contains("expired", offStore.Ended);
+        Assert.Empty(dsm.Requests);
+        Assert.Empty(tcp.Asked);
+    }
+
+    [Fact]
+    public async Task An_active_lease_keeps_the_nas_awake_and_the_codes_of_the_reasons_are_kept_for_the_status()
+    {
+        var live = Leases.Create(new LeaseRule(30, 120), "files", "Ines", "folder", null, T0, Guid.NewGuid());
+        var (cycle, store, dsm, _) = Make(_ => Snap(leases: [live]));
+        var r = await cycle.RunOnceAsync(default);
+        Assert.Equal(NasCycle.Stayed, r.Code);
+        Assert.False(ShutDown(dsm));
+        Assert.Contains(SleepDecision.Lease, store.State!.Value.Reasons.Split(','));
     }
 }
