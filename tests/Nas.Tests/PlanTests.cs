@@ -1,3 +1,4 @@
+using Base.Data;
 using Base.Core;
 using Base.Service;
 using Microsoft.Extensions.DependencyInjection;
