@@ -118,4 +118,18 @@ public class NasSecretTests
         Assert.Equal(["192.0.2.10", "192.0.2.11"], ok.PermanentClients);
         Assert.Equal("invalid", NasInput.CleanPlace("", "", "", 5001, true, true, "", "server.example").Check.Error!.Fields!["permanent_clients"]);
     }
+
+    [Fact]
+    public void The_waker_fields_may_be_empty_and_a_given_one_must_be_valid_and_all_wrong_ones_are_named_at_once()
+    {
+        var (ok, check) = NasInput.CleanPlace("192.0.2.20", "", "", 5001, true, true, "", null, "00000000-0000-7000-8000-0000000000B1", "person-1", "nas");
+        Assert.True(check.Ok);
+        Assert.Equal("00000000-0000-7000-8000-0000000000b1", ok.JulosHost);          // written in lower case
+        Assert.Equal("nas", ok.WolTarget);
+        Assert.True(NasInput.CleanPlace("", "", "", 5001, true, true, "", null, "", "", "").Check.Ok);          // none set: the app just cannot wake
+        var (_, wrong) = NasInput.CleanPlace("", "", "", 5001, true, true, "", null, "not-a-guid", "a person", "x y");
+        Assert.Equal(["julos_host", "julos_person", "wol_target"], wrong.Error!.Fields!.Keys.Order());
+        Assert.False(NasInput.CleanPlace("", "", "", 5001, true, true, "", null, "", new string('p', 81), "").Check.Ok);
+        Assert.False(NasInput.CleanPlace("", "", "", 5001, true, true, "", null, "", "", new string('t', 33)).Check.Ok);
+    }
 }

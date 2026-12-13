@@ -102,15 +102,16 @@ Everything goes through base: the other app connects once (CONTRACT-03, `/settin
 
 | Request | Scope | Answer |
 | --- | --- | --- |
-| `GET /status` | `nas.status` | `{state: asleep|waking|awake|sleeping_soon|unknown, since, awakeUntil, reason, nextWindow, typicalWakeSeconds, shares: [{name, ready}]}` |
-| `POST /leases` `{reason, minutes, confirmed, person}` | `nas.wake` | `202 {leaseId, state, readyInSeconds}`; `200` when already awake; `429 {retryAfter}`; `403 {code}` |
-| `POST /leases/{id}/renew` | `nas.wake` | `200 {until}` or `404` (ended) |
-| `DELETE /leases/{id}` | `nas.wake` | `204` |
+| `GET /status` | `nas.status` | `{state: asleep|waking|awake|sleeping_soon|unknown, since, awakeUntil, reason, nextWindow, typicalWakeSeconds, address, shares: [{name, ready}]}`; `unknown` while there is no recent look (DECISIONS 18) |
+| `POST /leases` `{reason, minutes, confirmed, person}` | `nas.wake` | `202 {leaseId, state: waking, readyInSeconds, until}`; `200 {…, state: awake}` when already awake; `429 {code, retryAfter}`; `403 {code}`; `409 {code: paused}`; `503 {code}` when the waker could not send (no lease is made); `400` for a wrong body |
+| `POST /leases/{id}/renew` `{minutes?}` | `nas.wake` | `200 {leaseId, until}` or `404 lease_not_found` (ended, unknown, or another app's) |
+| `DELETE /leases/{id}` | `nas.wake` | `204` (also when it had ended), `404` for another app's |
 
 - `GET /status` is cheap (memory, no probe on every call); a caller polls it only while its wake question is open (every 3 s), never in the background (R-04).
-- `person` is the hub's id of the person who pressed the button (for the history); the NAS app keeps no other data about people of other apps.
+- `person` is the hub's id of the person who pressed the button (for the history); the NAS app keeps no other data about people of other apps. It is never sent to the hub: the agent request names the owner's person from the settings (DECISIONS 19).
+- Every answer is JSON `{code, message, retryAfter?}` for a refusal; the app is the name the key's app gave at connect (a row of `rules`), and every outcome, a refusal too, is a line of the history with app, person and reason.
 
-**MCP (the tool door of base):** `nas_status` (read), `nas_wake` (write, routine, `Undo = nas_release`), `nas_release` (write). A write tool asks first by default (TOOL-03); the owner frees `nas_wake` on `/settings/ai-tools` so the AI may wake without asking, and the NAS app's own rate (once in 60 min, 10 min lease) still holds. Tool text for the model: "Wakes the NAS for at most 10 minutes. Use only when a task needs files on the NAS; at most once an hour."
+**MCP (the tool door of base):** `nas_status` (read), `nas_wake` (write, routine, `Undo = nas_release`), `nas_release` (write, the undo). A call counts as the app `ai` (DECISIONS 22). A write tool asks first by default (TOOL-03); the owner frees `nas_wake` on `/settings/ai-tools` so the AI may wake without asking, and the NAS app's own rate (once in 60 min, 10 min lease) still holds. Tool text for the model: "Wakes the NAS for at most 10 minutes. Use only when a task needs files on the NAS; at most once an hour."
 
 ## 9. "NAS aufwecken?" in the other apps
 
@@ -136,7 +137,7 @@ Today the server mounts two CIFS shares of the NAS with systemd automount (soft)
 
 ## 11. Pages, parts, data
 
-**Pages (base shell; desktop side menu, phone pill):** Übersicht, Zeitfenster, Zugriffe (apps, their kind and rate, active leases), Verlauf. Settings areas (app's own first): NAS (adapter, address, MAC, shares), Zugang (DSM account name, password field, "Verbindung prüfen"), Wecken (waker). Übersicht leans to the phone (quick look and button), settings lean to the desktop (P-01).
+**Pages (base shell; desktop side menu, phone pill):** Übersicht, Zeitfenster, Zugriffe (apps, their kind and rate, active leases), Verlauf. Settings areas (app's own first): NAS (adapter, address, MAC, shares, and the waker: JulOS machine, person and Wake-on-LAN target), Zugang (DSM account name, password field, "Verbindung prüfen"), Wecken (waker). Übersicht leans to the phone (quick look and button), settings lean to the desktop (P-01).
 
 **Data:** `nas` (one row today: kind, address, MAC, shares, sealed account), `windows`, `rules` (per app), `leases`, `facts` (last 7 days, then one row per day), `events` (history: wake, sleep, lease, refused, read failed; last 2000). Time from `TimeProvider` (W-04), all settings with checks in the database (W-07).
 
@@ -155,8 +156,8 @@ Today the server mounts two CIFS shares of the NAS with systemd automount (soft)
 ## 13. Steps once the owner says build
 
 1. **M1 NAS and windows:** app from base (`new-app.sh`), Synology adapter (DSM 6.2 Web API) with probe, facts and shutdown, the Zugang settings, windows and the sleep decision, history, Übersicht and Zeitfenster. Test on the real NAS with the owner (he types the account into the app; nothing typed by a chat).
-2. **M2 Wake:** waker through the JulOS agent, leases and rates, door `/api/nas/v1`, Zugriffe page.
-3. **M3 The question in Files:** connect Files, the wake dialog (base's part only).
+2. **M2 Wake:** waker through the JulOS agent, leases and rates, door `/api/nas/v1`, tool door tools (built; the Zugriffe page waits for the owner's yes on the look).
+3. **M3 The question in Files:** connect Files, the wake dialog (base's part, built in base: C-14).
 4. **M4 AI:** tool door tools, freed by the owner.
 5. **M5 Server side:** Paperless local plus nightly copy, media buffer, mount options (with the Docker-App chat, after the owner's yes).
 6. Later: other adapters, power figures from a smart plug (Home Assistant).

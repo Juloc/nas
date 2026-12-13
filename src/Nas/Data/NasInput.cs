@@ -16,6 +16,12 @@ public static partial class NasInput
     [GeneratedRegex(@"^[^\s/\\:*?""<>|]{1,80}$")]
     private static partial Regex SharePattern();
 
+    [GeneratedRegex(@"^[A-Za-z0-9._:-]{1,80}$")]
+    private static partial Regex PersonPattern();
+
+    [GeneratedRegex(@"^[A-Za-z0-9._-]{1,32}$")]
+    private static partial Regex TargetPattern();
+
     /// <summary>A host name or an IPv4 or IPv6 address and nothing else: no scheme, path, port or credentials, so the app can only talk to a machine, never to a made-up address.</summary>
     public static bool IsHost(string s) => s.Length is > 0 and <= 253 && (IPAddress.TryParse(s, out _) || HostPattern().IsMatch(s));
 
@@ -38,10 +44,15 @@ public static partial class NasInput
         return (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString();
     }
 
-    public sealed record Place(string Address, string Mac, string Broadcast, int DsmPort, bool DsmHttps, bool TrustOwnCert, string[] Shares, string[] PermanentClients);
+    /// <summary>The id of a JulOS machine as the hub writes it: a UUID, stored in lower case.</summary>
+    public static string? NormalizeHostId(string s) => s.Length == 36 && Guid.TryParse(s, out var g) ? g.ToString("D") : null;
+
+    public sealed record Place(string Address, string Mac, string Broadcast, int DsmPort, bool DsmHttps, bool TrustOwnCert, string[] Shares, string[] PermanentClients,
+        string JulosHost = "", string JulosPerson = "", string WolTarget = "nas");
 
     /// <summary>The area "NAS": an empty address, MAC or broadcast is allowed (not set yet); a given one must be valid.</summary>
-    public static (Place Value, Validator Check) CleanPlace(string? address, string? mac, string? broadcast, int? port, bool https, bool trust, string? shares, string? permanentClients = null)
+    public static (Place Value, Validator Check) CleanPlace(string? address, string? mac, string? broadcast, int? port, bool https, bool trust, string? shares, string? permanentClients = null,
+        string? julosHost = null, string? julosPerson = null, string? wolTarget = null)
     {
         var v = new Validator();
         var a = v.OptionalText("address", address, 253);
@@ -55,7 +66,14 @@ public static partial class NasInput
         if (list.Length > 20 || list.Any(s => !SharePattern().IsMatch(s))) v.Fail("shares", Validator.NotValid);
         var clients = ParseShares(permanentClients ?? "").Select(NormalizeClient).ToList();
         if (clients.Count > 20 || clients.Any(c => c is null)) v.Fail("permanent_clients", Validator.NotValid);
-        return (new Place(a, m, b, p, https, trust, list, [.. clients.OfType<string>().Distinct()]), v);
+        // the waker (PLAN 5): the machine of the JulOS host agent, the person it belongs to, the target name in the agent's permission file; each may be empty (no waker yet), a given one must be valid
+        var host = v.OptionalText("julos_host", julosHost, 36);
+        if (host.Length > 0) { if (NormalizeHostId(host) is { } id) host = id; else v.Fail("julos_host", Validator.NotValid); }
+        var person = v.OptionalText("julos_person", julosPerson, 80);
+        if (person.Length > 0 && !PersonPattern().IsMatch(person)) v.Fail("julos_person", Validator.NotValid);
+        var target = v.OptionalText("wol_target", wolTarget, 32);
+        if (target.Length > 0 && !TargetPattern().IsMatch(target)) v.Fail("wol_target", Validator.NotValid);
+        return (new Place(a, m, b, p, https, trust, list, [.. clients.OfType<string>().Distinct()], host, person, target), v);
     }
 
     public sealed record Access(string AccountName, string? NewPassword);

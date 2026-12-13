@@ -55,3 +55,42 @@ err.nas.not_configured = The address, the account name and the password are stil
 stepup.for.nas.set_account = The password of an administrator account on your NAS is a sensitive thing. Confirm it is you before it is saved.
 nas.permanent = Permanent connections
 nas.permanent_hint = IP addresses of devices that keep shares connected all the time, for example the home server (one per line). An idle connection from there does not keep the NAS awake; an open file or a transfer does.
+
+nas.julos_host = JulOS machine
+nas.julos_host_hint = The id of the machine at the hub where the host agent runs (it can send Wake-on-LAN). Empty: the app cannot wake the NAS.
+nas.julos_person = JulOS person
+nas.julos_person_hint = The id of the person the machine belongs to at the hub. The hub needs it with every request to the agent.
+nas.wol_target = Wake-on-LAN target
+nas.wol_target_hint = The name of the NAS in the agent's permission file (the line "wol nas ..."), usually nas.
+
+connect.scope.nas_status = Read whether the NAS is asleep, waking or awake, and its address
+connect.scope.nas_wake = Ask the NAS to stay awake or wake it (a lease), within the rules of this app
+linkto.want.agent = Send requests to the host agent (to wake the NAS with Wake-on-LAN)
+
+err.wake_not_allowed = This app may not wake the NAS (or not now).
+err.not_confirmed = The NAS is woken only after a person has pressed the button to wake it.
+err.quiet_hours = This app may not wake the NAS at this hour.
+err.outside_care = This job may wake the NAS only inside the care window.
+err.too_soon = This app woke the NAS a short while ago. Try again later.
+err.daily_cap = The NAS was woken as often as the daily limit allows. Only the button in the NAS app wakes it now.
+err.paused = The automatics are off, so the NAS is not woken by other apps.
+err.lease_not_found = There is no such lease of this app.
+err.lease.unchanged = The lease had ended already.
+err.too_many_leases = Too many leases are open for this app. Renew one instead of asking again.
+err.nas.no_agent_right = The hub has not given this app the right to send requests to the host agent. Connect to the hub again and tick it.
+err.nas.hub_denied = The hub refused the key of this app. Connect to the hub again.
+err.nas.hub_unreachable = The hub does not answer, or its address is not allowed. Check the connection to the hub.
+err.nas.hub_busy = The hub is busy with too many requests. Try again in a moment.
+err.nas.host_not_found = The hub does not know the machine or it does not belong to the person. Check the JulOS machine and person in the settings.
+err.nas.no_agent = No host agent is set up on that machine.
+err.nas.agent_offline = The host agent on the server is not connected. The NAS could not be woken.
+err.nas.agent_bad_answer = The host agent answered in a way the hub could not pass on.
+err.nas.agent_timeout = The host agent did not answer in time. The NAS may not have been woken.
+err.nas.waker_refused = The host agent does not allow waking this target. Check the wol line in its permission file.
+err.nas.waker_busy = The host agent is busy. Try again in a moment.
+err.nas.waker_failed = The host agent could not send the wake signal.
+
+aitool.nas_wake.title = Wake the NAS
+aitool.nas_wake.text = The AI wakes the NAS for at most 10 minutes, once an hour at most, only between 07:00 and 23:00. The app's own limits still hold.
+aitool.nas_release.title = End the NAS lease
+aitool.nas_release.text = The AI ends the lease it made, so the NAS may sleep again.

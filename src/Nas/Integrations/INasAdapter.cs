@@ -37,25 +37,33 @@ public interface INasAdapter
 public static class NasErrors
 {
     public const string Unreachable = "nas.unreachable", AuthFailed = "nas.auth_failed", TwoStep = "nas.two_step", Denied = "nas.denied",
-        ApiUnsupported = "nas.api_unsupported", UnknownAnswer = "nas.unknown_answer", NotConfigured = "nas.not_configured", NoWaker = "nas.no_waker";
+        ApiUnsupported = "nas.api_unsupported", UnknownAnswer = "nas.unknown_answer", NotConfigured = "nas.not_configured", NoWaker = "nas.no_waker",
+        // the waker through the hub (PLAN 5): what can go wrong between this app, the hub, the host agent and the packet
+        NoAgentRight = "nas.no_agent_right", HubDenied = "nas.hub_denied", HubUnreachable = "nas.hub_unreachable", HubBusy = "nas.hub_busy", HostNotFound = "nas.host_not_found",
+        NoAgent = "nas.no_agent", AgentOffline = "nas.agent_offline", AgentBadAnswer = "nas.agent_bad_answer", AgentTimeout = "nas.agent_timeout",
+        WakerRefused = "nas.waker_refused", WakerBusy = "nas.waker_busy", WakerFailed = "nas.waker_failed";
 
     public static Error Of(string code, string message) => new(ErrorKind.Unavailable, code, message);
 }
 
-/// <summary>The waker (PLAN 5): sends the magic packet. The real one is milestone 2 (the JulOS agent); M1 has only <see cref="NoWaker"/>.</summary>
+/// <summary>Where a wake goes (PLAN 5): the machine at the hub that runs the host agent, the person it belongs to, and the name of the Wake-on-LAN target in the agent's permission file. The MAC address is the agent's, not ours.</summary>
+public sealed record WakeTarget(string HostId, string Person, string Target);
+
+/// <summary>The waker (PLAN 5): sends the magic packet. <see cref="JulosAgentWaker"/> asks the JulOS host agent; <see cref="NoWaker"/> says there is none. A failure is an <see cref="Error"/> with a stable code, never a text of the other side.</summary>
 public interface IWaker
 {
-    Task<Result<None>> WakeAsync(string mac, string broadcast, CancellationToken ct);
+    Task<Result<None>> WakeAsync(WakeTarget target, CancellationToken ct);
 }
 
 /// <summary>
-/// The waker of milestone 1: none is set up, so it never pretends to wake anything. It answers with the error <see cref="NasErrors.NoWaker"/> ("kein Wecker eingerichtet"); the real waker is milestone 2 (a request of the JulOS agent).
-/// A test uses its own fake that records.
+/// The waker when none is set up: it never pretends to wake anything. It answers with the error <see cref="NasErrors.NoWaker"/> ("kein Wecker eingerichtet"). <see cref="JulosAgentWaker"/> answers with the same error while the hub or the
+/// machine is not set. A test uses its own fake that records.
 /// </summary>
 public sealed class NoWaker : IWaker
 {
-    public Task<Result<None>> WakeAsync(string mac, string broadcast, CancellationToken ct) =>
-        Task.FromResult<Result<None>>(NasErrors.Of(NasErrors.NoWaker, "No waker is set up."));
+    public static Error Error => NasErrors.Of(NasErrors.NoWaker, "No waker is set up.");
+
+    public Task<Result<None>> WakeAsync(WakeTarget target, CancellationToken ct) => Task.FromResult<Result<None>>(Error);
 }
 
 /// <summary>A TCP connect with a time limit, behind an interface so a test needs no network.</summary>

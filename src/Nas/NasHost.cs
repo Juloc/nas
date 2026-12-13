@@ -5,6 +5,8 @@ using Base.Service;
 using Base.Ui;
 using Base.Web;
 using Base.Web.Settings;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Nas.Wake;
 
 namespace Nas;
 
@@ -36,6 +38,14 @@ public static class NasHost
             new(NasAccessPage.Address, "settings.nas_access", "key", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.nas_access_sub"),
         ],
         Roles = [new(Roles.Admin, new Localized("Administrator", "Administration"))],
+        // other apps connect to this one (CONTRACT-03): Files, Paper and Jularr ask for the status and for leases, the hub's AI for the tool door; the door checks the key and its scope (SEC-07)
+        Connect = new ConnectOptions
+        {
+            Scopes = [new(NasDoor.StatusScope, "connect.scope.nas_status"), new(NasDoor.WakeScope, "connect.scope.nas_wake"), ConnectScope.Tools],
+        },
+        Doors = [NasDoor.Door],
+        // this app asks the hub for the right to send requests to the host agent (the waker, PLAN 5)
+        HubScopes = [HubRights.Agent],
     };
 
     /// <summary>
@@ -48,15 +58,20 @@ public static class NasHost
         configure?.Invoke(builder);
         var definition = options is null ? Options : options(Options);
         builder.Services.AddSingleton<NasStore>();
-        builder.Services.AddSingleton<NasAdapters>();
+        builder.Services.TryAddSingleton<NasAdapters>();          // TryAdd: a test registers its own before (a fake DSM, a fake probe)
         builder.Services.AddSingleton<ICycleStore, PgCycleStore>();
-        builder.Services.AddSingleton<IWaker, NoWaker>();      // the real waker is milestone 2 (a request of the JulOS agent); until then it says "kein Wecker eingerichtet" and wakes nothing
+        builder.Services.TryAddSingleton<IHubLinkSource, HubLinkSource>();
+        builder.Services.TryAddSingleton(_ => JulosHttp.Create());
+        builder.Services.TryAddSingleton<IWaker, JulosAgentWaker>();      // asks the JulOS host agent through the hub; without the hub, the machine, the person or the target it wakes nothing and says "kein Wecker eingerichtet"
         builder.Services.AddSingleton(sp => new NasCycle(sp.GetRequiredService<ICycleStore>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default));
+        builder.Services.AddSingleton<WakeSignal>();
+        builder.Services.AddSingleton(sp => new LeaseDesk(sp.GetRequiredService<Npgsql.NpgsqlDataSource>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<IWaker>(), sp.GetRequiredService<WakeSignal>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default));
         builder.Services.AddHostedService<NasLoop>();
         builder.AddBase(definition);
         var app = builder.Build();
         app.UseBase();
         app.MapBase();
+        app.MapNasDoor();
         return app;
     }
 

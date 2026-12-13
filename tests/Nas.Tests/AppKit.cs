@@ -38,7 +38,7 @@ internal sealed class AppKit : IAsyncDisposable
     public WebApplication App { get; private set; } = null!;
     public HttpClient Client { get; private set; } = null!;
 
-    public static async Task<AppKit> StartAsync(bool background = true)
+    public static async Task<AppKit> StartAsync(bool background = true, Action<WebApplicationBuilder>? configure = null)
     {
         var admin = Database();
         var kit = new AppKit();
@@ -47,6 +47,7 @@ internal sealed class AppKit : IAsyncDisposable
         kit._data = NpgsqlDataSource.Create(connection);
         kit.App = NasHost.Build([], b =>
         {
+            configure?.Invoke(b);          // a test's own clock, waker and probe: registered before the app's, which only adds what is missing
             b.Configuration["BASE_DB"] = connection;
             b.Configuration["BASE_SECRET_KEY"] = Key;
             b.Configuration["BASE_SETUP_CODE"] = "TEST-CODE-0000";
