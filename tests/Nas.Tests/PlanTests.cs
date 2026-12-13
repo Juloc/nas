@@ -1,0 +1,138 @@
+using Base.Data;
+using Base.Core;
+using Base.Service;
+using Microsoft.Extensions.DependencyInjection;
+using Nas.Plan;
+
+namespace Nas.Tests;
+
+/// <summary>The checks of the areas "Zeitfenster" and "Zugriffe" (pure) and their protection: every new service refuses a person without the settings permission, and ending a lease writes who ended it.</summary>
+public class PlanTests
+{
+    private static readonly string[] Mon = ["1"];
+
+    [Fact]
+    public void A_window_needs_a_label_a_day_and_a_start_that_differs_from_the_end()
+    {
+        Assert.True(NasInput.CleanWindow("Evening", Mon, "18:00", "23:00").Check.Ok);
+        Assert.True(NasInput.CleanWindow("Night", Mon, "22:00", "02:00").Check.Ok);          // over midnight
+        Assert.Equal("invalid", NasInput.CleanWindow("Evening", Mon, "18:00", "18:00").Check.Error!.Fields!["to"]);
+        Assert.Equal("required", NasInput.CleanWindow("Evening", [], "18:00", "23:00").Check.Error!.Fields!["days"]);
+        Assert.Equal("invalid", NasInput.CleanWindow("Evening", ["8"], "18:00", "23:00").Check.Error!.Fields!["days"]);
+        Assert.Equal("required", NasInput.CleanWindow("  ", Mon, "18:00", "23:00").Check.Error!.Fields!["label"]);
+        Assert.Equal("too_long", NasInput.CleanWindow(new string('a', 41), Mon, "18:00", "23:00").Check.Error!.Fields!["label"]);
+        Assert.True(NasInput.CleanWindow(new string('a', 40), Mon, "18:00", "23:00").Check.Ok);
+        Assert.Equal("invalid", NasInput.CleanWindow("Evening", Mon, "25:00", "23:00").Check.Error!.Fields!["from"]);
+        var all = NasInput.CleanWindow("Week", ["1", "2", "3", "4", "5", "6", "7"], "08:00", "09:30");
+        Assert.Equal(127, all.Value.Days);
+        Assert.Equal(570, all.Value.ToMin);
+        Assert.Equal(12, NasInput.MaxWindows);
+    }
+
+    [Fact]
+    public void The_care_window_must_start_and_end_at_different_times()
+    {
+        Assert.True(NasInput.CleanCare("03:00", "03:45").Check.Ok);
+        Assert.Equal("invalid", NasInput.CleanCare("03:00", "03:00").Check.Error!.Fields!["care_to"]);
+        Assert.Equal("required", NasInput.CleanCare("", "03:00").Check.Error!.Fields!["care_from"]);
+    }
+
+    [Theory]
+    [InlineData("files", true)]
+    [InlineData("paper-scan", true)]
+    [InlineData("Files", false)]
+    [InlineData("-files", false)]
+    [InlineData("files-", false)]
+    [InlineData("a--b", false)]
+    [InlineData("", false)]
+    [InlineData("abcdefghijklmnopqrstuvwxyzabcdef", false)]          // 32 characters: the database holds 31
+    public void The_name_of_a_new_app_is_kebab_case(string app, bool ok) =>
+        Assert.Equal(ok, NasInput.CleanRule(app, "ask", 0, "00:00", "00:00", 30, 60, isNew: true).Check.Ok);
+
+    [Fact]
+    public void A_rule_keeps_its_minutes_in_range_and_its_maximum_not_below_the_lease()
+    {
+        Assert.True(NasInput.CleanRule(null, "auto", 60, "07:00", "23:00", 10, 15, isNew: false).Check.Ok);
+        Assert.Equal("invalid", NasInput.CleanRule(null, "sometimes", 0, "00:00", "00:00", 10, 15, false).Check.Error!.Fields!["kind"]);
+        Assert.Equal("out_of_range", NasInput.CleanRule(null, "ask", 1441, "00:00", "00:00", 10, 15, false).Check.Error!.Fields!["every"]);
+        Assert.Equal("out_of_range", NasInput.CleanRule(null, "ask", 0, "00:00", "00:00", 0, 15, false).Check.Error!.Fields!["lease_minutes"]);
+        Assert.Equal("out_of_range", NasInput.CleanRule(null, "ask", 0, "00:00", "00:00", 30, 15, false).Check.Error!.Fields!["lease_max"]);
+        Assert.Equal("required", NasInput.CleanRule(null, "ask", null, "00:00", "00:00", 30, 60, false).Check.Error!.Fields!["every"]);
+    }
+
+    [Fact]
+    public void A_time_field_reads_hours_and_minutes_only()
+    {
+        Assert.Equal(450, NasInput.ParseTime("07:30"));
+        Assert.Null(NasInput.ParseTime("7:30"));
+        Assert.Null(NasInput.ParseTime("24:00"));
+        Assert.Null(NasInput.ParseTime("12:60"));
+        Assert.Equal("07:30", NasInput.FormatTime(450));
+    }
+
+    private static async Task<(Result<TOut> Result, string Permission)> RunAs<TIn, TOut>(AppKit kit, string token, Service<TIn, TOut> service, TIn input)
+    {
+        await using var scope = kit.App.Services.CreateAsyncScope();
+        var request = scope.ServiceProvider.GetRequiredService<RequestScope>();
+        await request.ResolveCallerAsync(token, default);
+        return (await request.Run(service, input, default), service.Info.Permission);
+    }
+
+    [Fact]
+    public async Task A_person_without_the_settings_permission_is_refused_by_every_new_service()
+    {
+        await using var kit = await AppKit.StartAsync(background: false);
+        var member = await kit.AddPersonAsync("Member", "member");
+        var s = kit.App.Services;
+        var id = Guid.NewGuid();
+        var refused = new List<Error?>
+        {
+            (await RunAs(kit, member.Token, s.GetRequiredService<ReadNasPlan>(), default(None))).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<ReadNasWindow>(), id)).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<SaveNasWindow>(), new WindowInput(null, "x", Mon, "18:00", "19:00"))).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<DeleteNasWindow>(), id)).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<SaveNasCare>(), new CareInput("03:00", "04:00"))).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<StayNasAwake>(), "23:59")).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<SkipNasEvening>(), true)).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<ReadNasAccess>(), default(None))).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<ReadNasRule>(), "files")).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<SaveNasRule>(), new RuleInput("files", false, "ask", 0, "00:00", "00:00", 30, 60))).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<EndNasLeaseFromSettings>(), id)).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<ReadNasHistory>(), new HistoryQuery(null))).Result.Error,
+        };
+        Assert.All(refused, e => Assert.Equal(ErrorKind.Forbidden, e?.Kind));
+    }
+
+    [Fact]
+    public async Task Ending_a_lease_from_the_settings_ends_it_and_writes_who_did_it()
+    {
+        await using var kit = await AppKit.StartAsync(background: false);
+        var admin = await kit.AddPersonAsync("Test Admin", "admin");
+        var member = await kit.AddPersonAsync("Member", "member");
+        var db = kit.App.Services.GetRequiredService<Npgsql.NpgsqlDataSource>();
+        var id = Guid.CreateVersion7();
+        var now = kit.App.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+        await using (var cmd = db.CreateCommand("insert into leases (id, app, person, reason, started_at, until) values ($1, 'files', 'Ines', 'x', $2, $3)"))
+        {
+            cmd.Parameters.AddWithValue(id); cmd.Parameters.AddWithValue(now.AddMinutes(-5)); cmd.Parameters.AddWithValue(now.AddMinutes(30));
+            await cmd.ExecuteNonQueryAsync();
+        }
+        var end = kit.App.Services.GetRequiredService<EndNasLeaseFromSettings>();
+        Assert.Equal(ErrorKind.Forbidden, (await RunAs(kit, member.Token, end, id)).Result.Error?.Kind);
+        Assert.Equal(1, await db.ScalarAsync<int>("select count(*)::int from leases where id = '" + id + "' and ended_at is null", default));          // the refusal changed nothing
+        Assert.True((await RunAs(kit, admin.Token, end, id)).Result.Ok);
+        Assert.Equal("released", await db.ScalarAsync<string>("select end_reason from leases where id = '" + id + "'", default));
+        Assert.Equal("Test Admin|files|ended", await db.ScalarAsync<string>("select person || '|' || app || '|' || detail from events where kind = 'lease' order by id desc limit 1", default));
+        Assert.Equal(ErrorKind.Conflict, (await RunAs(kit, admin.Token, end, id)).Result.Error?.Kind);          // already ended
+    }
+
+    [Fact]
+    public async Task The_plan_holds_at_most_twelve_windows()
+    {
+        await using var kit = await AppKit.StartAsync(background: false);
+        var admin = await kit.AddPersonAsync("Test Admin", "admin");
+        var save = kit.App.Services.GetRequiredService<SaveNasWindow>();
+        for (var i = 0; i < NasInput.MaxWindows; i++) Assert.True((await RunAs(kit, admin.Token, save, new WindowInput(null, "W" + i, Mon, "18:00", "19:00"))).Result.Ok);
+        Assert.Equal("nas.too_many_windows", (await RunAs(kit, admin.Token, save, new WindowInput(null, "one more", Mon, "18:00", "19:00"))).Result.Error?.Code);
+    }
+}

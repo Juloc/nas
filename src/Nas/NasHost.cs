@@ -36,6 +36,9 @@ public static class NasHost
             // the two settings areas of the app (decision 422): where the NAS is, and the account the app uses on it; an administrator only
             new(NasPlacePage.Address, "settings.nas", "database", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.nas_sub"),
             new(NasAccessPage.Address, "settings.nas_access", "key", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.nas_access_sub"),
+            new(NasWindowsPage.Address, "settings.nas_windows", "clock", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.nas_windows_sub"),
+            new(NasRulesPage.Address, "settings.nas_rules", "shield", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.nas_rules_sub"),
+            new(NasHistoryPage.Address, "settings.nas_history", "list", BasePermissions.Settings, SettingsGroup: "settings.group.app", SubKey: "settings.nas_history_sub"),
         ],
         Roles = [new(Roles.Admin, new Localized("Administrator", "Administration"))],
         // other apps connect to this one (CONTRACT-03): Files, Paper and Jularr ask for the status and for leases, the hub's AI for the tool door; the door checks the key and its scope (SEC-07)

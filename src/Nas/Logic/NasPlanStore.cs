@@ -1,0 +1,69 @@
+using Base.Data;
+using Npgsql;
+
+namespace Nas;
+
+/// <summary>One line of the history (the table <c>events</c>): plain text, never a password or a text of the NAS.</summary>
+public sealed record EventRow(long Id, DateTimeOffset At, string Kind, string App, string Person, string Detail);
+
+/// <summary>An app's rule as the settings show it: the pair of <see cref="WakeRuleRow"/> flattened for a table.</summary>
+public sealed record RuleRow(string App, string Kind, int EveryMinutes, int HoursFrom, int HoursTo, int LeaseMinutes, int LeaseMax);
+
+/// <summary>
+/// The statements of the settings areas "Zeitfenster", "Zugriffe" and "Verlauf" (migration 001: windows, rules, leases, events, and the care window and quick buttons of the one NAS row).
+/// A method takes a transaction or a read scope and never opens one (SVC-01); the history line of a change is written by the service with <see cref="NasStore.AddEventAsync"/>.
+/// </summary>
+public static class NasPlanStore
+{
+    private static RuleRow RuleOf(NpgsqlDataReader r) => new(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3), r.GetInt32(4), r.GetInt32(5), r.GetInt32(6));
+
+    private const string RuleColumns = "app, kind, wake_every_min, hours_from, hours_to, lease_minutes, lease_max";
+
+    public static async Task<List<RuleRow>> ReadRulesAsync(SqlScope sql, CancellationToken ct) =>
+        await sql.QueryAsync($"select {RuleColumns} from rules order by app", RuleOf, ct);
+
+    public static async Task<RuleRow?> ReadRuleAsync(SqlTx tx, string app, CancellationToken ct) =>
+        (await tx.QueryAsync($"select {RuleColumns} from rules where app = $1", RuleOf, ct, app)).FirstOrDefault();
+
+    public static async Task<RuleRow?> ReadRuleAsync(SqlScope sql, string app, CancellationToken ct) =>
+        (await sql.QueryAsync($"select {RuleColumns} from rules where app = $1", RuleOf, ct, app)).FirstOrDefault();
+
+    public static ValueTask<int> UpsertRuleAsync(SqlTx tx, NasInput.Rule r, CancellationToken ct) =>
+        tx.ExecAsync("insert into rules (app, kind, wake_every_min, hours_from, hours_to, lease_minutes, lease_max) values ($1, $2, $3, $4, $5, $6, $7) " +
+            "on conflict (app) do update set kind = $2, wake_every_min = $3, hours_from = $4, hours_to = $5, lease_minutes = $6, lease_max = $7", ct,
+            r.App, r.Kind, r.EveryMinutes, r.HoursFrom, r.HoursTo, r.LeaseMinutes, r.LeaseMax);
+
+    /// <summary>The leases that are live now: not ended and not run out, the one that ends first at the top.</summary>
+    public static async Task<List<Lease>> ReadActiveLeasesAsync(SqlScope sql, DateTimeOffset now, CancellationToken ct) =>
+        await sql.QueryAsync("select id, app, person, reason, started_at, until, renewed_at, ended_at, end_reason from leases where ended_at is null and until > $1 order by until, id",
+            static r => new Lease(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetFieldValue<DateTimeOffset>(4), r.GetFieldValue<DateTimeOffset>(5),
+                r.IsDBNull(6) ? null : r.GetFieldValue<DateTimeOffset>(6), r.IsDBNull(7) ? null : r.GetFieldValue<DateTimeOffset>(7), r.IsDBNull(8) ? null : r.GetString(8)), ct, now);
+
+    public static async Task<int> CountWindowsAsync(SqlTx tx, CancellationToken ct) =>
+        (await tx.QueryAsync("select count(*)::int from windows", static r => r.GetInt32(0), ct))[0];
+
+    public static async Task<WindowRow?> ReadWindowAsync(SqlScope sql, Guid id, CancellationToken ct) =>
+        (await sql.QueryAsync("select id, days, from_min, to_min, label from windows where id = $1", static r => new WindowRow(r.GetGuid(0), r.GetInt16(1), r.GetInt32(2), r.GetInt32(3), r.GetString(4)), ct, id)).FirstOrDefault();
+
+    public static ValueTask<int> InsertWindowAsync(SqlTx tx, Guid id, NasInput.Window w, CancellationToken ct) =>
+        tx.ExecAsync("insert into windows (id, days, from_min, to_min, label) values ($1, $2, $3, $4, $5)", ct, id, (short)w.Days, w.FromMin, w.ToMin, w.Label);
+
+    public static ValueTask<int> UpdateWindowAsync(SqlTx tx, Guid id, NasInput.Window w, CancellationToken ct) =>
+        tx.ExecAsync("update windows set days = $2, from_min = $3, to_min = $4, label = $5 where id = $1", ct, id, (short)w.Days, w.FromMin, w.ToMin, w.Label);
+
+    public static ValueTask<int> DeleteWindowAsync(SqlTx tx, Guid id, CancellationToken ct) => tx.ExecAsync("delete from windows where id = $1", ct, id);
+
+    public static ValueTask<int> SaveCareAsync(SqlTx tx, NasInput.Care c, CancellationToken ct) =>
+        tx.ExecAsync("update nas set care_from = $1, care_to = $2, updated_at = now() where id = 1", ct, c.FromMin, c.ToMin);
+
+    public static ValueTask<int> SetStayUntilAsync(SqlTx tx, DateTimeOffset? until, CancellationToken ct) =>
+        tx.ExecAsync("update nas set stay_until = $1, updated_at = now() where id = 1", ct, until);
+
+    public static ValueTask<int> SetSkipDateAsync(SqlTx tx, DateOnly? day, CancellationToken ct) =>
+        tx.ExecAsync("update nas set skip_date = $1, updated_at = now() where id = 1", ct, day);
+
+    /// <summary>The newest events first, the ones older than the event of <paramref name="after"/> (a cursor, never an offset, LIST-01); one more than <paramref name="limit"/> is read to know whether there is a next page.</summary>
+    public static async Task<List<EventRow>> ReadEventsAsync(SqlScope sql, long? after, int limit, CancellationToken ct) =>
+        await sql.QueryAsync("select id, at, kind, app, person, detail from events where ($1::bigint is null or id < $1) order by id desc limit $2",
+            static r => new EventRow(r.GetInt64(0), r.GetFieldValue<DateTimeOffset>(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5)), ct, after, limit + 1);
+}
