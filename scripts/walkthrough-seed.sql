@@ -45,4 +45,9 @@ insert into windows (id, days, from_min, to_min, label) values
   ('00000000-0000-7000-8000-0000000000b1', 31, 1080, 1380, 'Feierabend'),
   ('00000000-0000-7000-8000-0000000000b2', 96, 540, 1380, 'Wochenende');
 insert into events (at, kind, app, person, detail)
-select now() - g * interval '3 hours', (array['wake', 'sleep', 'lease', 'refused', 'read_failed'])[1 + g % 5], 'files', 'Ines', 'made-up row ' || g from generate_series(1, 12) g;
+select now() - g * interval '3 hours', (array['wake', 'sleep', 'lease', 'refused', 'read_failed'])[1 + g % 5], 'files', 'Ines', 'made-up row ' || g from generate_series(1, 60) g;
+
+-- Two live leases for the list of leases in the area "Zugriffe" (the rules of the migration exist already): made-up people and reasons, one with a reason long enough to wrap on a phone.
+insert into leases (id, app, person, reason, started_at, until) values
+  ('00000000-0000-7000-8000-0000000000f1', 'files', 'Ines', 'Open the family photos from the last holiday and look through them all evening long', now() - interval '10 minutes', now() + interval '20 minutes'),
+  ('00000000-0000-7000-8000-0000000000f2', 'paper', 'Omar', 'Scan', now() - interval '5 minutes', now() + interval '10 minutes');
