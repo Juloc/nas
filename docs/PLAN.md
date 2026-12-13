@@ -1,6 +1,6 @@
 # NAS: plan
 
-Status: plan only. The owner answered section 12 on 2026-12-13 (DECISIONS 4 to 8): mode C, DSM-API admin account instead of the helper, Paperless on the NAS, DS412+ with DSM 6.2.4. Sections 3, 4 and 11 below still describe the helper and must be reworked before M1.
+Status: plan, reworked on 2026-12-13 after the owner's answers (DECISIONS 4 to 8): mode C, a DSM administrator account in the app, Paperless on the NAS, a DS412+ on DSM 6.2.4. On 2026-12-12 the owner asked for the function first, so other apps can build on it; the look of the mockups gets a later round.
 
 ## 1. Why
 
@@ -22,7 +22,7 @@ What the app gives:
 | B. Disk hibernation only | DSM spins the disks down after idle; the system stays on | smaller (system and fans stay on) | automatic on access, 20 to 60 s; any scan by a server app keeps it awake |
 | C. Both | hibernation inside the awake windows, off outside | most, plus quiet during windows | as A or B |
 
-The plan below assumes A (or C). With B the app still shows state and holds windows, but "sleep" is only DSM's own idle timer.
+**Chosen: C** (DECISIONS 4). Inside a window DSM's own disk hibernation (set in DSM, Hardware & Power) spins the disks down when idle; outside every window and lease the app shuts the NAS down, and Wake-on-LAN starts it. The DS412+ supports WoL on LAN 1; whether it is switched on is zu pruefen with the owner.
 
 ## 3. The adapter shape (Synology first)
 
@@ -31,27 +31,24 @@ One interface per kind of NAS; the rest of the app never knows which kind it tal
 ```text
 INasAdapter
   Probe()   -> reachable? (TCP to the SMB port 445 and the DSM port, 2 s timeout), never wakes anything
-  Facts()   -> volumes (size, used, state), disks (state, temperature), uptime, model, version; from the last helper report
-  Sleep()   -> how the NAS is put to sleep (Synology: the helper's next poll gets "sleep", see 4)
-  Caps      -> { wol, sleepByHelper, sleepByApi, facts }
+  Facts()   -> volumes (size, used, state), disks (state, temperature), uptime, model, version, open connections, busy jobs
+  Sleep()   -> shuts the NAS down after the last checks (see 4)
+  Caps      -> { wol, sleepByApi, facts }
 IWaker
   Wake(mac) -> sends the magic packet through the chosen waker (see 5)
 ```
 
-**Synology adapter:** reachability by probe; facts and sleep through the NAS helper (section 4). No DSM login, so no administrator password in the app. A later DSM-API variant (INTEGRATIONS 2.4 option A, an administrators-group account with every application denied) stays possible behind the same shape, only if the owner chooses it.
+**Synology adapter (DSM 6.2 first):** the DSM Web API with an account in the administrators group (DECISIONS 5), because health and shutdown need administrator rights there. A DSM 7 variant comes behind the same shape when a NAS with DSM 7 is added.
 
-**Later adapters:** a generic Linux NAS (TrueNAS, Unraid, a plain Debian box) uses the same helper script idea (a cron job instead of DSM's task scheduler) and the same waker.
+**Later adapters:** a generic Linux NAS (TrueNAS, Unraid, a plain Debian box) over SSH or its own API, with the same waker.
 
-## 4. How the NAS goes to sleep: the NAS helper (recommended)
+## 4. How the NAS goes to sleep: the DSM account
 
-The app never logs in to the NAS. Instead the NAS asks the app:
-
-- A **scheduled task on the NAS** (DSM Task Scheduler, user `root`, every 2 minutes, a short script from this repository that the owner reads before pasting it) sends a **report** to the app: volumes, disk states and temperatures, uptime, open SMB files, whether a DSM update, a data scrub, a RAID rebuild or a backup task is running.
-- The app answers `stay` or `sleep`. On `sleep` the script checks **again on the NAS itself** (no open files on a share, nothing of the list above running, awake for at least the minimum time) and only then shuts down.
-- **Fail-safe is awake:** no answer, a wrong answer, an unknown state, a degraded or rebuilding volume: the NAS stays on. A mistake costs power, never data.
-- The script holds one key of the app with the single scope `nas.report` (made in the app's settings, shown once, can be renewed). That key can only send reports and read the answer; it cannot wake, read leases or change anything.
-
-Why this way: the DSM APIs for health and shutdown need administrator rights (INTEGRATIONS 2.4); with the helper the app needs none, the NAS decides the last step itself, and health figures come for free. To check on the real NAS before building (zu pruefen): the shutdown command of DSM 7 (`shutdown -h now` or `synopoweroff`), how to count open SMB files (`smbstatus`), how to see a running scrub, update and Hyper Backup task, and the shortest repeat of the Task Scheduler.
+- **The account:** the owner makes a DSM user only for this app, puts it in the administrators group, denies it every application and share in DSM, and types its name and password into the app's settings himself (C-07). The app seals the password with base's secret store, never shows it again and never logs it. No 2-step code on this account (an app cannot type one); it is reachable only from the LAN.
+- **Reading:** only when `Probe()` says reachable, the app logs in (`SYNO.API.Auth`, session `nas-app`), reads system, storage and disk facts and the current connections, and logs out. Every 2 minutes while awake; never while asleep (a probe only). Exact API names and versions on DSM 6.2.4 are zu pruefen on the real NAS (`SYNO.API.Info` lists them) before M1 is finished.
+- **Sleep:** when the rules (section 6) say the NAS may sleep, the app checks again right before: no open connection on a share, no data scrub, RAID rebuild, DSM update or backup task running, a healthy volume, awake for at least the minimum time. Only then it sends the shutdown request.
+- **Fail-safe is awake:** a failed login, an unknown answer, a degraded volume, a busy job: the NAS stays on and the history says why. A mistake costs power, never data.
+- **Hibernation inside windows** is DSM's own setting; the app's 2-minute read must not wake the disks (DSM's API reads the system partition; zu pruefen with the owner by watching the disk LEDs once).
 
 ## 5. How the NAS wakes: the waker
 
@@ -75,7 +72,7 @@ The NAS app keeps the MAC address and the LAN broadcast address in its settings 
 4. the **care window** runs, or a job inside it (move, backup) is not finished;
 5. the **pause switch** ("Automatik aus") is on: then the NAS is never put to sleep by the app.
 
-**Grace time:** 10 minutes after the last reason ended, then the next helper report gets `sleep`.
+**Grace time:** 10 minutes after the last reason ended, then the app runs the sleep checks (section 4) and shuts the NAS down.
 
 **A lease** is `{id, app, person, reason, minutes, until, renewedAt}`. It is made by a wake request; when the NAS is already awake it only holds it awake (no wake counted). An app renews its lease while the person still works there (Files while a NAS folder is open, every 5 minutes) and ends it when done. A lease that is not renewed ends by itself.
 
@@ -109,7 +106,6 @@ Everything goes through base: the other app connects once (CONTRACT-03, `/settin
 | `POST /leases` `{reason, minutes, confirmed, person}` | `nas.wake` | `202 {leaseId, state, readyInSeconds}`; `200` when already awake; `429 {retryAfter}`; `403 {code}` |
 | `POST /leases/{id}/renew` | `nas.wake` | `200 {until}` or `404` (ended) |
 | `DELETE /leases/{id}` | `nas.wake` | `204` |
-| `POST /report` (the NAS helper only) | `nas.report` | `{action: stay|sleep, at}` |
 
 - `GET /status` is cheap (memory, no probe on every call); a caller polls it only while its wake question is open (every 3 s), never in the background (R-04).
 - `person` is the hub's id of the person who pressed the button (for the history); the NAS app keeps no other data about people of other apps.
@@ -124,7 +120,7 @@ When a step needs the NAS and `status` says asleep, the app shows a **blocking d
 - Buttons: "Abbrechen" (bottom right, quiet) and **"NAS aufwecken"** (the main action, names the act; L-03). Where the work can wait, a third choice "Bis 18:00 warten" queues it.
 - After the click the same dialog shows live progress (P-05): "Startsignal gesendet", "NAS antwortet", "Freigabe bereit", with the seconds; it ends in the opened folder or in an error with words ("Der NAS antwortet nicht. Strom und Netzwerk prüfen, oder später nochmal.").
 - When the NAS is in its minimum time or a window, no question: it is awake.
-- Per app: **Files** asks when a NAS place is opened; **Paper** asks only for an original that lies on the NAS (normally they are on the server, see 10); **Jularr** queues imports for the next window and asks only on "Jetzt verschieben". Jularr, School Notes and Finance are paused; this section only says how they will use it.
+- Per app: **Files** asks when a NAS place is opened; **Paper** asks when it needs a document, because the documents stay on the NAS (DECISIONS 6); **Jularr** queues imports for the next window and asks only on "Jetzt verschieben". Jularr, School Notes and Finance are paused; this section only says how they will use it.
 
 This dialog and its progress is a shared part: requested from base (section 11), built as a marked stopgap in the first app that needs it if base does not have it yet (C-14).
 
@@ -132,7 +128,7 @@ This dialog and its progress is a shared part: requested from base (section 11),
 
 Today the server mounts two CIFS shares of the NAS with systemd automount (soft): `paperless` (Paperless keeps all documents there, consume and export too; a backup container reads it) and `media` (Radarr, Sonarr, SABnzbd, Jularr write there). The server's own disk has about 40 GB free.
 
-**Paperless (and later Paper) — recommended: local, nightly copy.** Originals and archive move to the server's disk (today about 15 GB of documents: 8.1 GB originals, 6.9 GB archive), consume stays local; in the care window a copy job mirrors them to the NAS share and the backup container reads that copy. Paperless never waits for the NAS. The cost: about 15 GB of the 40 GB free, growing; the app shows the free space and warns at 10 GB left. (Paperless's database has no backup today; the nightly copy should take a database dump too: a note for the Paper chief.)
+**Paperless (and later Paper): on the NAS** (DECISIONS 6). Documents stay on the `paperless` share. While the NAS sleeps Paperless cannot open or store documents; Paper asks "NAS aufwecken?" before it needs them. Consume should be a local folder that Paperless takes in when the NAS is awake (a note for the Paper chief), and the backup container runs inside the care window. (Paperless's database has no backup today: a note for the Paper chief.)
 
 **Media — recommended: local buffer, move in the window.** SABnzbd downloads to a local buffer folder (limit 15 GB, its own "minimum free space" pauses it when full); Radarr and Sonarr import into the buffer's "ready" folder; the care window moves it to the media share. While the NAS sleeps, Radarr and Sonarr must not rescan the library (their "rescan after refresh" set to manual; zu pruefen). Jularr, when it is built again, imports straight to the NAS when it is awake and queues otherwise. When the buffer is full outside a window: a wake of kind "own" by the move job (allowed by default? section 12).
 
@@ -140,26 +136,25 @@ Today the server mounts two CIFS shares of the NAS with systemd automount (soft)
 
 ## 11. Pages, parts, data
 
-**Pages (base shell; desktop side menu, phone pill):** Übersicht, Zeitfenster, Zugriffe (apps, their kind and rate, active leases), Verlauf. Settings areas (app's own first): NAS (adapter, address, MAC, shares), Wecken (waker), Helfer (key, the script to copy, last report). Übersicht leans to the phone (quick look and button), settings lean to the desktop (P-01).
+**Pages (base shell; desktop side menu, phone pill):** Übersicht, Zeitfenster, Zugriffe (apps, their kind and rate, active leases), Verlauf. Settings areas (app's own first): NAS (adapter, address, MAC, shares), Zugang (DSM account name, password field, "Verbindung prüfen"), Wecken (waker). Übersicht leans to the phone (quick look and button), settings lean to the desktop (P-01).
 
-**Data:** `nas` (one row today: kind, address, MAC, shares), `windows`, `rules` (per app), `leases`, `reports` (last 7 days, then one row per day), `events` (history: wake, sleep, lease, refused, report missing; last 2000). Time from `TimeProvider` (W-04), all settings with checks in the database (W-07).
+**Data:** `nas` (one row today: kind, address, MAC, shares, sealed account), `windows`, `rules` (per app), `leases`, `facts` (last 7 days, then one row per day), `events` (history: wake, sleep, lease, refused, read failed; last 2000). Time from `TimeProvider` (W-04), all settings with checks in the database (W-07).
 
-**From base (to ask the base chief):** the wake question as a shared part (`wakeAsk`: blocking dialog with a live progress state, for any sleeping resource); a weekly time-window editor (days plus from/to rows) if the catalogue has none; a scope key for a device that cannot do the connect flow (the NAS helper: a key with one scope, made and renewed in the app); the rest (doors, connect, tool door, history, settings) exists.
+**From base (to ask the base chief):** the wake question as a shared part (`wakeAsk`: blocking dialog with a live progress state, for any sleeping resource); a weekly time-window editor (days plus from/to rows) if the catalogue has none; the rest (doors, connect, tool door, history, settings, sealed secrets) exists.
 
 **From JulOS (to ask the JulOS chief):** the host agent's `wol` request with an allow-listed MAC; later the store entry for Docker-App, and a desk tile "NAS schläft · wach ab 18:00".
 
-## 12. Open points for the owner
+## 12. Answers of the owner (2026-12-13)
 
-1. Model and DSM version of the NAS; does it support Wake-on-LAN (DSM, Hardware & Power)?
-2. Mode: off with Wake-on-LAN (recommended), disk hibernation only, or both.
-3. Sleep through the NAS helper script (recommended) or through a DSM administrator-group account in the app.
-4. Paperless documents local with a nightly copy to the NAS (recommended; about 15 GB of the 40 GB free), or on the NAS with a wake when needed.
-5. (Default, changeable later) Media buffer local, moved in the care window; a full buffer may wake the NAS for a move.
-6. (Default) AI: once an hour, 10 minutes, only 07:00 to 23:00.
+1. DS412+, DSM 6.2.4 Update 8. Wake-on-LAN: zu pruefen on the NAS.
+2. Mode C, both (DECISIONS 4).
+3. A DSM administrator account in the app (DECISIONS 5).
+4. Paperless stays on the NAS (DECISIONS 6).
+5. and 6. Defaults stay (DECISIONS 8).
 
 ## 13. Steps once the owner says build
 
-1. **M1 NAS and windows:** app from base (`new-app.sh`), Synology adapter with probe, the helper script and `/report`, windows and the sleep decision, history, Übersicht and Zeitfenster. Test on the real NAS by the owner (he pastes the script; nothing typed by a chat).
+1. **M1 NAS and windows:** app from base (`new-app.sh`), Synology adapter (DSM 6.2 Web API) with probe, facts and shutdown, the Zugang settings, windows and the sleep decision, history, Übersicht and Zeitfenster. Test on the real NAS with the owner (he types the account into the app; nothing typed by a chat).
 2. **M2 Wake:** waker through the JulOS agent, leases and rates, door `/api/nas/v1`, Zugriffe page.
 3. **M3 The question in Files:** connect Files, the wake dialog (base part or stopgap).
 4. **M4 AI:** tool door tools, freed by the owner.
