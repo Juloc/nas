@@ -58,7 +58,7 @@ public class NasCycleTests
         var (cycle, _, dsm, tcp) = Make(_ => Snap(account: false));
         Assert.Equal(NasCycle.Off, (await cycle.RunOnceAsync(default)).Code);
         Assert.Empty(dsm.Requests);
-        Assert.Empty(tcp.Asked.Where(p => p == 5001));
+        Assert.DoesNotContain(5001, tcp.Asked);
     }
 
     [Fact]
