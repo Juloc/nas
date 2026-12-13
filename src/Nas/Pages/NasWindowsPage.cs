@@ -80,7 +80,7 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
         var quick = new List<IComponent>();
         if (staying)
             quick.Add(new Form(Address, new HiddenField("do", "stay_clear"),
-                new Notice("ok", new T("nas.quick.staying", ("time", NasInput.FormatTime(TimeOfDay(_plan.StayUntil!.Value)))) ),
+                new Notice("ok", new Say("nas.quick.staying", ("time", NasInput.FormatTime(TimeOfDay(_plan.StayUntil!.Value))))),
                 new Button("nas.quick.stay_clear", ButtonKind.Quiet) { IconName = Ic.X }) { Id = "nas-stay-clear" });
         else
             quick.Add(new Form(Address, new HiddenField("do", "stay"),
