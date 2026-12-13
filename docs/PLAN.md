@@ -1,6 +1,6 @@
 # NAS: plan
 
-Status: plan only (2026-12-12). Nothing is built until the owner says build. Open points are in section 12; the owner's answers go to `docs/DECISIONS.md`.
+Status: plan only. The owner answered section 12 on 2026-12-13 (DECISIONS 4 to 8): mode C, DSM-API admin account instead of the helper, Paperless on the NAS, DS412+ with DSM 6.2.4. Sections 3, 4 and 11 below still describe the helper and must be reworked before M1.
 
 ## 1. Why
 
