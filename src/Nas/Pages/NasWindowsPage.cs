@@ -87,8 +87,8 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
                 new FormControl("until", "nas.quick.until", Form, ControlKind.Time, 5, "23:00").Hint("nas.quick.until_hint"),
                 new Button("nas.quick.stay") { IconName = Ic.Moon }) { Id = "nas-stay" });
         quick.Add(skipped
-            ? new Form(Address, new HiddenField("do", "skip_clear"), new Notice("ok", new T("nas.quick.skipped")), new Button("nas.quick.skip_clear", ButtonKind.Quiet) { IconName = Ic.X }) { Id = "nas-skip-clear" }
-            : new Form(Address, new HiddenField("do", "skip"), new Notice("", new T("nas.quick.skip_text")), new Button("nas.quick.skip") { IconName = Ic.Pause }) { Id = "nas-skip" });
+            ? new Form(Address, new HiddenField("do", "skip_clear"), new Notice("ok", new T("nas.quick.skipped")), new Button("nas.quick.skip_clear", ButtonKind.Tonal) { IconName = Ic.X }) { Id = "nas-skip-clear" }
+            : new Form(Address, new HiddenField("do", "skip"), new Notice("", new T("nas.quick.skip_text")), new Button("nas.quick.skip", ButtonKind.Tonal) { IconName = Ic.Pause }) { Id = "nas-skip" });
         page.Add(new Card("nas.quick", [.. quick]));
     }
 

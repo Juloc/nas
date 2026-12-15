@@ -39,13 +39,13 @@ from (select id from users order by created_at limit 1) as u, (values
 ) as t(app, kind, title, body, link, level, ago, read_at);
 
 
--- The NAS app's own rows: an address of the documentation range, an account name, a short history. Made-up; no password is written (nobody can type one into a file, C-07).
+-- The NAS app's own rows (the history is inserted oldest first, so a higher id is a later event, as in the app): an address of the documentation range, an account name, a short history. Made-up; no password is written (nobody can type one into a file, C-07).
 update nas set address = '192.0.2.20', mac = '00:11:32:aa:bb:cc', broadcast = '192.0.2.255', shares = array['media', 'paperless'], account_name = 'nas-app';
 insert into windows (id, days, from_min, to_min, label) values
   ('00000000-0000-7000-8000-0000000000b1', 31, 1080, 1380, 'Feierabend'),
   ('00000000-0000-7000-8000-0000000000b2', 96, 540, 1380, 'Wochenende');
 insert into events (at, kind, app, person, detail)
-select now() - g * interval '3 hours', (array['wake', 'sleep', 'lease', 'refused', 'read_failed'])[1 + g % 5], 'files', 'Ines', 'made-up row ' || g from generate_series(1, 60) g;
+select now() - g * interval '3 hours', (array['wake', 'sleep', 'lease', 'refused', 'read_failed'])[1 + g % 5], 'files', 'Ines', 'made-up row ' || g from generate_series(1, 60) g order by g desc;
 
 -- Two live leases for the list of leases in the area "Zugriffe" (the rules of the migration exist already): made-up people and reasons, one with a reason long enough to wrap on a phone.
 insert into leases (id, app, person, reason, started_at, until) values
