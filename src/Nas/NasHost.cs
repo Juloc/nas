@@ -49,6 +49,7 @@ public static class NasHost
         Doors = [NasDoor.Door],
         // this app asks the hub for the right to send requests to the host agent (the waker, PLAN 5)
         HubScopes = [HubRights.Agent],
+        Embeddable = true,                // JulOS shows NAS as a window of its desktop (SHELL-04): frame-ancestors only the linked hub
     };
 
     /// <summary>
