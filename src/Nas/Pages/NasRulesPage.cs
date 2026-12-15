@@ -24,16 +24,16 @@ public sealed class NasRulesPage(ReadNasAccess read) : Page
     [
         new("nas.rule.app", static (ref Html h, RuleRow r) => h.Text(r.App)),
         new("nas.rule.kind", static (ref Html h, RuleRow r) => h.T("nas.kind." + r.Kind)),
-        new("nas.rule.every", static (ref Html h, RuleRow r) => { if (r.EveryMinutes == 0) h.T("nas.rule.no_limit"); else h.T("nas.rule.minutes", ("n", r.EveryMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture))); }) { From = ColumnFrom.M },
-        new("nas.rule.hours", static (ref Html h, RuleRow r) => { if (r.HoursFrom == r.HoursTo) h.T("nas.rule.all_day"); else h.Text(PlanPageParts.Span(r.HoursFrom, r.HoursTo)); }) { From = ColumnFrom.M },
-        new("nas.rule.lease", static (ref Html h, RuleRow r) => h.T("nas.rule.lease_of", ("n", r.LeaseMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("max", r.LeaseMax.ToString(System.Globalization.CultureInfo.InvariantCulture)))) { From = ColumnFrom.L },
+        new("nas.rule.every", static (ref Html h, RuleRow r) => { if (r.EveryMinutes == 0) h.T("nas.rule.no_limit"); else h.T("nas.rule.minutes", ("n", r.EveryMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture))); }),
+        new("nas.rule.hours", static (ref Html h, RuleRow r) => { if (r.HoursFrom == r.HoursTo) h.T("nas.rule.all_day"); else h.Text(PlanPageParts.Span(r.HoursFrom, r.HoursTo)); }),
+        new("nas.rule.lease", static (ref Html h, RuleRow r) => h.T("nas.rule.lease_of", ("n", r.LeaseMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("max", r.LeaseMax.ToString(System.Globalization.CultureInfo.InvariantCulture)))),
     ];
 
     private static readonly Column<Lease>[] LeaseColumns =
     [
         new("nas.lease.app", static (ref Html h, Lease l) => h.Text(l.App)),
-        new("nas.lease.person", static (ref Html h, Lease l) => h.Text(l.Person)) { From = ColumnFrom.M },
-        new("nas.lease.reason", static (ref Html h, Lease l) => h.Text(l.Reason)) { From = ColumnFrom.L },
+        new("nas.lease.person", static (ref Html h, Lease l) => h.Text(l.Person)),
+        new("nas.lease.reason", static (ref Html h, Lease l) => h.Text(l.Reason)),
         new("nas.lease.until", static (ref Html h, Lease l) => h.Stamp(l.Until)),
     ];
 
