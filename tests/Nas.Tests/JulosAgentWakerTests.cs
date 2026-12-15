@@ -1,5 +1,7 @@
 using System.Net;
 using Base.Core;
+using Base.Web;
+using Base.Web.Net;
 
 namespace Nas.Tests;
 
@@ -88,17 +90,25 @@ public class JulosAgentWakerTests
     }
 
     [Theory]
-    [InlineData("http://hub.example.com")]          // the key never travels in clear to a public name
-    [InlineData("http://203.0.113.9")]
-    [InlineData("http://192.0.2.9")]
     [InlineData("ftp://hub.example.com")]
     [InlineData("not a url")]
-    public async Task The_key_is_not_sent_in_clear_to_a_public_address(string hubBase)
+    public async Task A_hub_address_that_is_no_web_address_is_not_called(string hubBase)
     {
         var hub = Answer(HttpStatusCode.OK, "{\"status\":200,\"body\":{\"sent\":true}}");
         var r = await Make(hub, new HubLink(hubBase, Key, ["agent"])).WakeAsync(Target, default);
         Assert.Equal(NasErrors.HubUnreachable, r.Error!.Code);
         Assert.Empty(hub.Requests);
+    }
+
+    [Theory]
+    [InlineData("http://203.0.113.9")]          // the key never travels in clear to a public address: the base's guard refuses at the connection, before any byte
+    [InlineData("http://192.0.2.9")]
+    public async Task The_key_is_not_sent_in_clear_to_a_public_http_hub(string hubBase)
+    {
+        using var client = new HttpClient(Outbound.CreateHandler(JulosHttp.Rules));
+        var waker = new JulosAgentWaker(new FixedHub(new HubLink(hubBase, Key, ["agent"])), new JulosHttp(client));
+        var r = await waker.WakeAsync(Target, default);
+        Assert.Equal(NasErrors.HubUnreachable, r.Error!.Code);
     }
 
     [Theory]

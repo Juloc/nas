@@ -1,6 +1,6 @@
 # Working on NAS
 
-One container plus PostgreSQL, built on the shared base (version 2.0.0, a copy in `base/`). The pages are built on the server from C# components; there is no build step for the browser.
+One container plus PostgreSQL, built on the shared base (version 2.0.1-dev.29, a copy in `base/`). The pages are built on the server from C# components; there is no build step for the browser.
 
 - Rules: [CLAUDE.md](../CLAUDE.md) and [base/RULES.md](../base/RULES.md). How to build a page, a service, a component and the texts: [base/GUIDE.md](../base/GUIDE.md).
 - The app's own code is in `src/Nas/`: its definition and the four calls in `NasHost.cs`, the pages and services beside it, the texts in `Texts/de.txt` and `en.txt`, the SQL in `Migrations/`. `base/` is a copy of the base and is not edited here.
@@ -12,6 +12,7 @@ One container plus PostgreSQL, built on the shared base (version 2.0.0, a copy i
 - The README is the product page (DOC-01 to DOC-04): when the app changes what it does or how it looks, the README and its screenshots in `docs/screenshots/` change with it. `dev/screenshots.sh` makes them from nothing with the base's walkthrough (a throwaway instance, the made-up rows of `scripts/walkthrough-seed.sql`, every page of its `PAGES` at 375 px and 1440 px, light and dark); write the app's pages into `PAGES` and look at the pictures before they go in.
 - Tests (TEST-01): `tests/TestDbGuard.cs` asks for the database. A missing test database skips the database tests on a developer's machine and fails them in CI (`CI=true`), so a workflow can never pass by skipping them.
 - Renew the copy of the base: `scripts/sync-base.sh` in the base repository, pointed at this folder; `scripts/check-app.sh` shows drift and the file rules.
+- The image: push a tag that equals `<Version>` in `Directory.Build.props` (a dev tag `v0.2.0-dev.1` or a release `v0.2.0`); `.github/workflows/release.yml` builds and publishes `ghcr.io/juloc/nas:<version>`, and `store/install.json` is the install file the store reads for it (keep its service, port and data user in step with the `Dockerfile`).
 
 ## For other apps (Files, Paper, Jularr, the AI)
 

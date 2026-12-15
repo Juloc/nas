@@ -31,6 +31,12 @@ internal sealed record ShownPages(BasePageSet Set);
 /// <param name="Assembly">The app's own library: its version is the version of the app.</param>
 public sealed record BaseAppOptions(string Id, string Name, Assembly Assembly)
 {
+    /// <summary>
+    /// The languages of the app (decision 561): German and English, which stay complete in every texts file. An app adds one (<c>"id"</c>) here and ships <c>texts/id.txt</c> with the keys it has a translation for: a key that file lacks reads as English, and
+    /// the app stops at start when it lists a language without that file. The person's choice, the language cookie and the browser's <c>Accept-Language</c> pick only among these. Each language needs the text <c>lang.&lt;code&gt;</c> (its own name) in de and en.
+    /// </summary>
+    public IReadOnlyList<string> Languages { get; init; } = ["de", "en"];
+
     /// <summary>The app's own numbered SQL scripts; they run after those of the base.</summary>
     public IReadOnlyList<MigrationSet> Migrations { get; init; } = [];
 
@@ -39,6 +45,28 @@ public sealed record BaseAppOptions(string Id, string Name, Assembly Assembly)
     /// (a plain identifier: letters, digits, underscore). Apps made by <c>new-app.sh</c> keep the default.
     /// </summary>
     public string MigrationTable { get; init; } = Migrator.DefaultTable;
+
+    /// <summary>
+    /// A step of the app that runs right before the base applies pending migrations, for example a backup. It gets the ids of the scripts that are pending (the base's own and the app's, in the order they run).
+    /// Called once per start, under the advisory lock of the migrator (so no second copy of the app migrates meanwhile), and only when at least one script is pending: a start with an up-to-date database does not call it.
+    /// An exception (of any kind, wrapped in an <see cref="InvalidOperationException"/>) stops the start at once and nothing is applied; the start's retry for an unreachable database never calls the step twice. On a first install the step runs on an empty database (every script is pending). Not called by a restore (the restore runs in its own transaction).
+    /// Null (the default): no step.
+    /// </summary>
+    public Func<IReadOnlyList<string>, CancellationToken, Task>? BeforeMigrations { get; init; }
+
+    /// <summary>
+    /// An own schema for everything the base and the app's migrations create: the history table, the accounts, the settings and the app's own scripts. Null (the default) leaves things as they were: the schema of the connection (<c>public</c>).
+    /// Only an app whose database already holds tables of its own sets this, so the base's tables stay out of their way. A plain lower-case identifier (not <c>public</c>, not <c>pg_*</c>), checked at the start.
+    /// It becomes the Search Path of every connection the base opens, and the base creates it before the migrations when it is missing; a connection string that names another Search Path stops the start.
+    /// The app's own SQL then sees only that schema: a table of the app in <c>public</c> must be named <c>public.name</c> there.
+    /// </summary>
+    public string? Schema { get; init; }
+
+    /// <summary>
+    /// How long a person imported with an old password hash (<c>PeopleImport</c>, decision 757) can still move over by signing in with it: from the import, 30 days by default (between a moment and ten years). After that the old hash is refused as any wrong password is,
+    /// and the person becomes an invited one: an administrator sends an invitation. Only an app that imports people sets this.
+    /// </summary>
+    public TimeSpan? ImportValidFor { get; init; }
 
     /// <summary>
     /// Own doors: path prefixes under /api that the app protects itself, for a device or another app with a key instead of a person with a session (SEC-07).
@@ -54,6 +82,12 @@ public sealed record BaseAppOptions(string Id, string Name, Assembly Assembly)
     public IReadOnlyList<RawDoor> RawDoors { get; init; } = [];
 
     /// <summary>
+    /// The custom schemes of the native apps a sign-in may be handed back to (decision 587), named ONCE here: <c>["junotes"]</c> lets a page answer <see cref="PageResult.HandBack"/> with <c>junotes://paired?code=...&amp;state=...</c>. Any other scheme is a mistake of the
+    /// code (the answer is a 500 and a line in the log); a scheme on the short list of web, browser and dangerous ones (<c>http</c>, <c>javascript</c>, <c>data</c>, <c>ssh</c>, <c>smb</c> ...) or one of the wrong shape stops the start. Empty for most apps.
+    /// </summary>
+    public IReadOnlyList<string> HandBackSchemes { get; init; } = [];
+
+    /// <summary>
     /// The app takes people in by itself (decision 401, AUTH-11): the setting <c>people.registration</c> (an administrator invites, members may invite too, anybody may ask and an administrator approves, anybody may register; mode 1 until an administrator chooses), <c>/register</c>, <c>/people/invite</c> for a member and the approval on
     /// the people pages exist only when this is set. <see cref="RegistrationOptions.Role"/> is the role of a person who comes in that way. For an app whose accounts are local; an ordinary app with a hub keeps the hub's flow. The app's hook (<see cref="IRegistrationHook"/>, registered in the services) writes its own rows in the same transaction.
     /// </summary>
@@ -65,6 +99,12 @@ public sealed record BaseAppOptions(string Id, string Name, Assembly Assembly)
     /// <see cref="HubMessages.QueueAsync"/> is refused. The hub's scope <c>notify</c> is the right this app holds at the hub to SEND; it is not <see cref="ConnectScope.Notify"/>, the right a hub would be given to READ this app's notifications (decision 399, not built).
     /// </summary>
     public bool SendsHubMessages { get; init; }
+
+    /// <summary>
+    /// The app uses the durable job queue (decision 739): its code calls <see cref="Jobs.QueueAsync"/> inside its writes, registers an <see cref="IJobHandler"/> per kind of job in the services, and a background service (<see cref="JobWorker"/>) runs the due jobs one at a time,
+    /// retries them with a back-off and takes a job again that was cut off by a restart. Off by default: an app that does not use the queue has no worker, never touches the table <c>jobs</c> (the migration creates it empty) and a call to <see cref="Jobs.QueueAsync"/> is refused.
+    /// </summary>
+    public bool UsesJobs { get; init; }
 
     /// <summary>
     /// The extra rights this app may ask the hub (JulOS) for, beside the ones every app knows (<c>ai</c>, <c>signin</c>, <c>notify</c>), e.g. <c>["vault", "hosts"]</c> (decision 416). There is ONE connection to the hub and it carries all its rights: the
@@ -82,6 +122,12 @@ public sealed record BaseAppOptions(string Id, string Name, Assembly Assembly)
     /// dropped. Null: no line. The call must be quick and in memory (the page waits for it).
     /// </summary>
     public Func<Microsoft.AspNetCore.Http.HttpRequest, string?>? SignInHost { get; init; }
+
+    /// <summary>
+    /// For an app that is itself a hub (decision 759): the local paths whose pages a popup passes that an app in a cross-site frame of this hub's desktop opened, for example its authorize path (<c>"/oidc/authorize"</c>). The sign-in page whose <c>next</c> and the page that goes on to a target
+    /// (<c>GoOn</c>) begin with one of them send <c>Cross-Origin-Opener-Policy: unsafe-none</c>, so the popup keeps its opener; every other page keeps <c>same-origin</c>. Plain local paths without query; a wrong one stops the start. Default empty.
+    /// </summary>
+    public IReadOnlyList<string> OpenerPaths { get; init; } = [];
 
     /// <summary>What the app is, in a sentence people read (English required, German expected). The app's name when not given.</summary>
     public Localized? Description { get; init; }
@@ -132,7 +178,7 @@ public sealed record BaseAppOptions(string Id, string Name, Assembly Assembly)
     public bool TagAdminAreas { get; init; }
 
     /// <summary>
-    /// Which of the base's own pages the app shows (1.0): by default all of them. A page the app does not show is not there (404) and not in its menu. The pages of the door and the confirm page that a step with a step-up leads to are always there.
+    /// Which of the base's own pages the app shows (1.0): by default all of them. A page the app does not show is not there (404) and not in its menu. The pages of the door are always there.
     /// </summary>
     public BasePageSet BaseApp { get; init; } = BasePageSet.All;
 
@@ -191,6 +237,12 @@ public sealed record BaseAppOptions(string Id, string Name, Assembly Assembly)
     /// The limits of the tool door <c>POST /api/mcp/v1</c> that every app has (TOOL-02, TOOL-05): the requests of a token a minute, the size of an answer and of a request, the tools of a page of the list. The defaults suit an app; a value out of range stops the start.
     /// </summary>
     public ToolDoorOptions Tools { get; init; } = new();
+
+    /// <summary>
+    /// The person's switch "The AI may use my tools" (setting <c>ai.tools</c>, decision 557) is OFF until the person turns it on: a call through the tool door (a token or the hub) is refused <c>tools_off</c> until then. False (the default) leaves every existing app as it is:
+    /// the switch is on until the person turns it off. Browser pages are never refused.
+    /// </summary>
+    public bool AiToolsOffByDefault { get; init; }
 
     /// <summary>
     /// The outside providers the app connects people to (OAuth 2 with PKCE S256, decision 367): Google first (<see cref="OutsideProviders.Google"/>). Null or no provider (the default): the doors <c>/outside/&lt;provider&gt;/connect</c> and <c>/callback</c> and the

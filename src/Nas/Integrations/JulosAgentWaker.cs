@@ -6,6 +6,7 @@ using Base.Accounts;
 using Base.Core;
 using Base.Service;
 using Base.Web;
+using Base.Web.Net;
 
 namespace Nas;
 
@@ -44,7 +45,10 @@ public sealed class JulosHttp(HttpClient client)
 {
     public HttpClient Client { get; } = client;
 
-    public static JulosHttp Create() => new(new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(5) }, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(15) });
+    /// <summary>The hub sits on the home network (SEC-09): private addresses, numbers and local names are allowed; plain http still only to a private address (the base's guard judges what the name resolves to when the socket connects).</summary>
+    public static readonly OutboundRules Rules = new(AllowPrivate: true, AllowLiterals: true, AllowLocalNames: true);
+
+    public static JulosHttp Create() => new(new HttpClient(Outbound.CreateHandler(Rules), disposeHandler: true) { Timeout = TimeSpan.FromSeconds(15) });
 }
 
 /// <summary>
@@ -62,7 +66,7 @@ public sealed class JulosAgentWaker(IHubLinkSource links, JulosHttp http) : IWak
         var link = await links.GetAsync(ct);
         if (link is null) return NoWaker.Error;
         if (!link.Scopes.Contains(HubRights.Agent, StringComparer.Ordinal)) return Of(NasErrors.NoAgentRight);
-        if (!Uri.TryCreate(link.Base + "/api/agent/v1/hosts/" + Uri.EscapeDataString(target.HostId) + "/request", UriKind.Absolute, out var url) || !Allowed(url)) return Of(NasErrors.HubUnreachable);
+        if (!Outbound.CheckAddress(link.Base, JulosHttp.Rules).Ok || !Uri.TryCreate(link.Base + "/api/agent/v1/hosts/" + Uri.EscapeDataString(target.HostId) + "/request", UriKind.Absolute, out var url)) return Of(NasErrors.HubUnreachable);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, url)
         {
@@ -77,20 +81,6 @@ public sealed class JulosAgentWaker(IHubLinkSource links, JulosHttp http) : IWak
             return response.IsSuccessStatusCode ? Judge(text) : Of(CodeOf((int)response.StatusCode, text));
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or InvalidDataException && !ct.IsCancellationRequested) { return Of(NasErrors.HubUnreachable); }
-    }
-
-    /// <summary>https anywhere the owner's hub is; plain http only to this machine, a private address or a name without a dot (the base's own rule for the hub address, here once more before the key leaves).</summary>
-    private static bool Allowed(Uri url)
-    {
-        if (url.Scheme == Uri.UriSchemeHttps) return true;
-        if (url.Scheme != Uri.UriSchemeHttp) return false;
-        var host = url.Host.Trim('[', ']');
-        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || !host.Contains('.') && !IPAddress.TryParse(host, out _)) return true;
-        if (!IPAddress.TryParse(host, out var ip)) return false;
-        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
-        if (IPAddress.IsLoopback(ip)) return true;
-        var b = ip.GetAddressBytes();
-        return ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && (b[0] == 10 || b[0] == 172 && b[1] is >= 16 and <= 31 || b[0] == 192 && b[1] == 168);
     }
 
     private static async Task<string> ReadAsync(HttpResponseMessage response, CancellationToken ct)
