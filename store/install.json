@@ -9,5 +9,13 @@
   "protected": false,
   "exceptions": [],
   "data_volume": "data",
-  "data_user": 1654
+  "data_user": 1654,
+  "summary": {
+    "de": "Hält das NAS im Schlaf, bis jemand es braucht, und weckt es auf Anfrage.",
+    "en": "Keeps the NAS asleep until someone needs it, and wakes it on request."
+  },
+  "symbol": "database",
+  "hub_scopes": [
+    "agent"
+  ]
 }
