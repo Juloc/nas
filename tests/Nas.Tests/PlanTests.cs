@@ -135,4 +135,21 @@ public class PlanTests
         for (var i = 0; i < NasInput.MaxWindows; i++) Assert.True((await RunAs(kit, admin.Token, save, new WindowInput(null, "W" + i, Mon, "18:00", "19:00"))).Result.Ok);
         Assert.Equal("nas.too_many_windows", (await RunAs(kit, admin.Token, save, new WindowInput(null, "one more", Mon, "18:00", "19:00"))).Result.Error?.Code);
     }
+
+    [Fact]
+    public async Task The_history_pages_newest_first_and_the_next_page_holds_the_older_rows()
+    {
+        await using var kit = await AppKit.StartAsync(background: false);
+        var admin = await kit.AddPersonAsync("Test Admin", "admin");
+        var db = kit.App.Services.GetRequiredService<Npgsql.NpgsqlDataSource>();
+        await db.ExecAsync("insert into events (at, kind, app, person, detail) select now() - (31 - g) * interval '1 hour', 'wake', 'files', 'Ines', 'row ' || g from generate_series(1, 30) g order by g", default);
+        var read = kit.App.Services.GetRequiredService<ReadNasHistory>();
+        var first = (await RunAs(kit, admin.Token, read, new HistoryQuery(null, 10))).Result.Value;
+        Assert.Equal(10, first.Items.Count);
+        Assert.Equal("row 30", first.Items[0].Detail);
+        Assert.True(first.Items.Zip(first.Items.Skip(1)).All(p => p.First.Id > p.Second.Id && p.First.At > p.Second.At));
+        var second = (await RunAs(kit, admin.Token, read, new HistoryQuery(first.Next, 10))).Result.Value;
+        Assert.Equal("row 20", second.Items[0].Detail);
+        Assert.All(second.Items, e => Assert.True(e.Id < first.Items.Min(f => f.Id)));
+    }
 }
