@@ -7,7 +7,7 @@
 
 ## Next step (in this order)
 
-1. Look at the three new settings pages in the walkthrough pictures (375 and wide, light and dark); fix only what is broken.
+1. Done 2026-12-15: the settings pages were looked at and fixed (history newest first, all rule and lease facts in words, secondary button). Left, cosmetic: in the base Table the leases' app name can wrap on wide and long reasons make tall phone rows; the settings menu shows only "People" (base 2.0.0, all settings pages; a base sync may change it). The file-rules check is red only for a MISSING base/README.md in the copy (fixed by the next base sync).
 2. Sync base to v2.0.1-dev.10 or newer (`scripts/sync-base.sh --pre`), then let the waker use base's public outbound guard (`Base.Web/Net/Outbound.cs`) instead of its own address check.
 3. With the owner: set up the real NAS (he types the DSM account himself), connect the hub with the right `agent`, add the NAS target to the host agent's permission file, then a first real wake and sleep.
 4. Release only together with Files' "NAS aufwecken?" and the AI tools (DECISIONS 25). Own pages (Übersicht) wait for the owner's look.
