@@ -7,8 +7,9 @@ using Base.Web.Settings;
 namespace Nas;
 
 /// <summary>
-/// The area "Zugang": the DSM account (its name and a write-only password field), the button "Verbindung prüfen" and the switch for the automatics. The password is never shown again: the page only says whether one is stored. Saving the account is the confirming press
-/// (AUTH-15), so its form names the purpose. An administrator only.
+/// The area "Zugang": the DSM account (its name and a write-only password field) with one button "Speichern und prüfen", and the switch for the automatics. The button saves what was typed and checks the connection at once, so the result stands in the
+/// same card and nothing typed is lost; with nothing changed it only checks. The password is never shown again: the page only says whether one is stored. The button is the confirming press of the save (AUTH-15), so its form names the purpose.
+/// An administrator only.
 /// </summary>
 [Page(Address, BasePermissions.Settings, MaxBody = 4096)]
 public sealed class NasAccessPage(ReadNasSettings read, SaveNasAccess saveAccess, SetNasAutomatics setAutomatics, CheckNasConnection check) : Page
@@ -34,11 +35,15 @@ public sealed class NasAccessPage(ReadNasSettings read, SaveNasAccess saveAccess
         {
             case "save":
             {
-                var saved = await c.Run(saveAccess, new NasAccessInput(form.Get("account"), form.Get("password")));
-                return saved.Ok ? PageResult.Redirect(Address, "hint.nas_access_saved") : PageResult.From(saved.Error!);
-            }
-            case "check":
-            {
+                await LoadConfig(c);
+                var account = form.Get("account");
+                var password = form.Get("password");
+                var unchanged = string.IsNullOrEmpty(password) && (account ?? "").Trim() == _cfg.AccountName && _cfg.HasPassword;
+                if (!unchanged)
+                {
+                    var saved = await c.Run(saveAccess, new NasAccessInput(account, password));
+                    if (!saved.Ok) return PageResult.From(saved.Error!);
+                }
                 var done = await c.Run(check, default);
                 _checked = true;
                 if (!done.Ok) _checkError = done.Error;
@@ -58,18 +63,17 @@ public sealed class NasAccessPage(ReadNasSettings read, SaveNasAccess saveAccess
     {
         const string access = "nas-access", auto = "nas-automatics";
         page.Title("nas.access_title").Layout("narrow stack").Back("/settings");
+        IComponent result = _checkError is not null ? new ProblemNotice(_checkError)
+            : _checked ? new Notice("ok", new T("nas.check_ok"))
+            : new Notice("", new T("nas.check_text"));
         page.Add(new Card("nas.account",
             new Form(Address,
                 new HiddenField("do", "save"),
                 new FormControl("account", "nas.account_name", Form, ControlKind.Text, 64, _cfg.AccountName).Hint("nas.account_hint").Raw().Hints("off"),
                 new FormControl("password", "nas.password", Form, ControlKind.Password, 200).Hint(_cfg.HasPassword ? "nas.password_stored_hint" : "nas.password_new_hint").Hints("new-password").Reveal().NoEcho(),
-                new Notice(_cfg.HasPassword ? "ok" : "warn", new T(_cfg.HasPassword ? "nas.password_stored" : "nas.password_missing"))) { Id = access, Confirms = SaveNasAccess.Purpose }));
-        page.Add(new ActionBar(null, null, new LinkButton("/settings", "common.cancel", ButtonKind.Quiet) { IconName = Ic.X }, new Button("common.save") { FormId = access, IconName = Ic.Check }) { Pill = true, ShowOnChangeOf = access });
-
-        var form = new Form(Address, new HiddenField("do", "check"), new Notice("", new T("nas.check_text")), new Button("nas.check_button") { IconName = Ic.Refresh });
-        if (_checkError is not null) page.Add(new Card("nas.check", new ProblemNotice(_checkError), form));
-        else if (_checked) page.Add(new Card("nas.check", new Notice("ok", new T("nas.check_ok")), form));
-        else page.Add(new Card("nas.check", form));
+                new Notice(_cfg.HasPassword ? "ok" : "warn", new T(_cfg.HasPassword ? "nas.password_stored" : "nas.password_missing")),
+                result,
+                new Button("nas.save_check") { IconName = Ic.Check }) { Id = access, Confirms = SaveNasAccess.Purpose }));
 
         page.Add(new Card("nas.automatics",
             new Form(Address,

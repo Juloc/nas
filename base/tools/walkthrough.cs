@@ -7,7 +7,7 @@
 //
 //   dotnet run walkthrough.cs -- <address> <output folder> [setup code]
 //
-// An app is server pages that work without script. The tool makes its account through the door's own forms (the setup, then a sign-in in two steps with a recovery code), walks the door, every place of the menu, the paths of the pages
+// An app is server pages that work without script. The tool makes its account through the door's own forms (the first-start wizard: code, Welcome, Account with the Password card, "Later" for the second factor; then an authenticator on the account page, and a sign-in in two steps with a recovery code), walks the door, every place of the menu, the paths of the pages
 // file and one unknown address at 375, 820 and 1440 px, light and dark, once with script and once with script off (PAGE-01), and reads the server time and the counts of every page from its
 // answer headers (PERF-01, PERF-02). A line of the pages file may hold "{{select ...}}": the query runs in the throwaway database (WALK_SQL is the command that runs it) and its answer stands there.
 //
@@ -577,25 +577,37 @@ var skippedBehaviours = new List<string>();
             who = "walker";
             pass = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
             walkPass = pass;
+            // the wizard of decision 802: the setup code, step 1 Welcome (the defaults stay), step 2 Account (the Password card, one name, one password), then the offer of a second factor ("Later")
+            await Behave("the setup without script: the wizard goes on from the code to the Password card, whose field is the plain password field", expect => DoorNoScript(expect, "/setup", async () => await SetupToAccountAsync(setupCode, password: true)));
             await Open(address + "/setup");
-            await Behave("the setup, step 1: the password has an eye that shows it and hides it again", expect => DoorFields(expect, "the setup, step 1", password: true, code: false, codes: false));
-            await Behave("the setup without script: the password field is the plain password field", expect => DoorNoScript(expect, "/setup"));
-            await Open(address + "/setup");
-            await DoorPicture("setup-1-password", "main form", "f-password", "correct horse battery");
-            await Open(address + "/setup");
-            await Fill(("code", setupCode), ("user", who), ("password", pass));
+            await DoorPicture("setup-0-code", "main form", "f-code", "123456");
+            await Fill(("code", setupCode));
             await Navigate("document.querySelector('main form button[type=submit]').click()");
-            secretOfAccount = (await Eval("(document.querySelector('code.secret') || { textContent: '' }).textContent")).Replace(" ", "").Trim();
-            if (secretOfAccount.Length == 0) return "The setup was refused: step 2 shows no secret (" + Short(await Eval("document.body.innerText")) + ")";
-            recovery.AddRange(JsonNode.Parse(await Eval("JSON.stringify([...document.querySelectorAll('.codes span')].map((e) => e.textContent.trim()))"))!.AsArray().Select(n => (string)n!));
-            await Behave("the setup, step 2: one code input with the one-time-code attributes, big and in the middle; the recovery codes with Copy and a download whose file holds them all", expect => DoorFields(expect, "the setup, step 2", password: false, code: true, codes: true));
-            await DoorPicture("setup-2-code", "#f-totp", "f-totp", "482913");
-            await DoorPicture("setup-3-recovery", ".rc");
-            var totp = Totp.Hotp(Base32.Decode(secretOfAccount), TimeProvider.System.GetUtcNow().ToUnixTimeSeconds() / Totp.StepSeconds);
-            await Fill(("totp", totp));
-            await Eval("document.querySelector('main form input[name=saved]').checked = true");
+            if (await Eval("!!document.querySelector('[name=step][value=welcome]')") != "true") return "The setup code was refused or step 1 has no form (" + Short(await Eval("document.body.innerText")) + ")";
+            await DoorPicture("setup-1-welcome", "main form");
             await Navigate("document.querySelector('main form button[type=submit]').click()");
+            if (await Eval("!!document.querySelector('[name=step][value=account]')") != "true") return "Step 1 did not lead to the account step (" + Short(await Eval("document.body.innerText")) + ")";
+            await Eval("document.querySelector('input[name=way][value=password]')?.click()");
+            await Behave("the setup, step 2: the password has an eye that shows it and hides it again", expect => DoorFields(expect, "the setup, step 2", password: true, code: false, codes: false));
+            await DoorPicture("setup-2-account", "main form", "f-password", "correct horse battery");
+            await Fill(("user", who), ("password", pass));
+            await Navigate("document.querySelector('main form button[type=submit]').click()");
+            if (await Eval("!!document.querySelector('code.secret')") == "true") return "The app requires the second factor at the setup: this walk has no step for it.";
+            if (await Eval("!!document.querySelector('.vals a[href^=\"/account/authenticator\"]')") != "true") return "The account was not made: step 2 shows no offer of a second factor (" + Short(await Eval("document.body.innerText")) + ")";
+            await DoorPicture("setup-3-created", ".vals");
+            await Navigate("document.querySelector('.vals a:not([href^=\"/account/authenticator\"])').click()");
             if (!await Shell()) return "The setup did not sign the test account in.";
+            // a second factor through the account's own authenticator page (the key as the old setup showed it): the sign-in then asks for a code, and the recovery codes are the way in
+            await Open(address + "/account/authenticator");
+            await Fill(("current", pass));
+            await Eval("document.querySelector('[name=current]').form.requestSubmit()");
+            await Until("document.querySelector('code.secret') !== null");
+            secretOfAccount = (await Eval("(document.querySelector('code.secret') || { textContent: '' }).textContent")).Replace(" ", "").Trim();
+            if (secretOfAccount.Length == 0) return "The account's authenticator page showed no key (" + Short(await Eval("document.body.innerText")) + ")";
+            await Fill(("code", Totp.Hotp(Base32.Decode(secretOfAccount), TimeProvider.System.GetUtcNow().ToUnixTimeSeconds() / Totp.StepSeconds)));
+            await Eval("document.querySelector('[name=code]').form.requestSubmit()");
+            await Until("document.querySelector('.codes span') !== null");
+            recovery.AddRange(JsonNode.Parse(await Eval("JSON.stringify([...document.querySelectorAll('.codes span')].map((e) => e.textContent.trim()))"))!.AsArray().Select(n => (string)n!));
             if (Environment.GetEnvironmentVariable("WALK_AFTER_SETUP") is { Length: > 0 } after)
             {
                 using var seed = Process.Start(new ProcessStartInfo(Bash()) { ArgumentList = { "-c", after } })!;
@@ -603,14 +615,14 @@ var skippedBehaviours = new List<string>();
                 if (seed.ExitCode != 0) return "The step after the setup failed (WALK_AFTER_SETUP).";
             }
 
-            // the door with an account: sign out through the form that ends the settings menu (decision 423), walk it, and sign in again through its two forms (decision 417): name and password, then a recovery code
+            // the door with an account: sign out through the form that ends the settings menu (decision 423), walk it, and sign in again through its two forms (decision 417): name and password, then a recovery code (the second factor was set on the account page above)
             await Open(address + "/settings");
             await Navigate("document.querySelector('form[action=\"/sign-out\"] button').click()");
             if (pictures.Count == 0 && recovery.Count > 0) await WalkAsync("sign-in", "/sign-in");
             await Open(address + "/sign-in");
             await Behave("the sign-in, step 1: the password has an eye and there is no code input", expect => DoorFields(expect, "the sign-in", password: true, code: false, codes: false));
             await Behave("the sign-in without script: the password field is the plain password field", expect => DoorNoScript(expect, "/sign-in"));
-            if (recovery.Count == 0) return "The setup showed no recovery codes to sign in with.";
+            if (recovery.Count == 0) return "The account page showed no recovery codes to sign in with.";
             await Open(address + "/sign-in");
             await Fill(("user", who), ("password", pass));
             await Navigate("document.querySelector('main form button[type=submit]').click()");
@@ -799,6 +811,7 @@ var skippedBehaviours = new List<string>();
         await Behave("the account: change password has an eye on both password fields", async expect =>
         {
             await Open(address + "/account/password");
+            expect(await Eval("!!document.querySelector('input[type=password]')") == "true", "change password: at " + await Eval("location.pathname") + " the page says: " + Short(await Eval("document.body.innerText")));
             await DoorFields(expect, "change password", password: true, code: false, codes: false);
             await SheetFootClear(expect, "the password dialog");
         });
@@ -915,14 +928,28 @@ var skippedBehaviours = new List<string>();
         if (field is not null) await Eval($"document.getElementById({JsonSerializer.Serialize(field)}).value = ''");
     }
 
+    // the wizard from the setup code to the account step (called with script off); the choice of the Password card is the button of a browser without script (do=way). Makes nobody.
+    async Task SetupToAccountAsync(string code, bool password)
+    {
+        await Open(address + "/setup");
+        await Fill(("code", code));
+        await Navigate("document.querySelector('main form button[type=submit]').click()");
+        await Navigate("document.querySelector('main form button[type=submit]').click()");
+        if (password && await Eval("!!document.querySelector('input[name=way][value=password]')") == "true")
+        {
+            await Eval("document.querySelector('input[name=way][value=password]').checked = true");
+            await Navigate("document.querySelector('button[name=do][value=way]').click()");
+        }
+    }
+
     // Without script the password field is the plain field (PAGE-01): it is there, it takes the typed text, and the eye (which needs the script) is not drawn.
-    async Task DoorNoScript(Action<bool, string> expect, string path)
+    async Task DoorNoScript(Action<bool, string> expect, string path, Func<Task>? reach = null)
     {
         await cdp.Send("Emulation.setScriptExecutionDisabled", new JsonObject { ["value"] = true });
         scriptOn = false;
         try
         {
-            await Open(address + path);
+            if (reach is null) await Open(address + path); else await reach();
             var seen = await Q("(() => { const f = document.querySelector('input[type=password]'); if (!f) return null; const e = document.querySelector('.pw-eye'); return { w: f.getBoundingClientRect().width, type: f.type, ac: f.autocomplete, eye: e ? e.getBoundingClientRect().width : 0 }; })()");
             expect(seen is not null, $"{path} without script: no password field");
             if (seen is null) return;
