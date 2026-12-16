@@ -31,7 +31,17 @@ public interface INasAdapter
 
     /// <summary>"Verbindung prüfen": a login and a logout, and a read that only an administrator may make.</summary>
     Task<Result<None>> CheckAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Makes or renews the backup target (STATE 3b): the user and the shared folder of <paramref name="request"/>, the folder read-write for that user, an explicit deny for that user on every other share, SFTP on at its current port. Answers the SFTP port.
+    /// A user or folder that is on the NAS while the app has no record of making it (<see cref="BackupTargetRequest.Known"/> false) is the owner's own: it is refused with <see cref="NasErrors.BackupNameTaken"/> and nothing is changed.
+    /// <paramref name="claim"/> runs once the names are checked and before the first change, so the app has written down what it is about to make even when a later step fails.
+    /// </summary>
+    Task<Result<int>> EnsureBackupTargetAsync(BackupTargetRequest request, Func<CancellationToken, Task> claim, CancellationToken ct);
 }
+
+/// <summary>What the backup target needs: the names, the share whose volume holds the folder (the first configured share), the new password (only ever sent in a POST body) and whether the app made the target before.</summary>
+public sealed record BackupTargetRequest(string User, string Folder, string FirstShare, NasSecret Password, bool Known);
 
 /// <summary>The stable codes of what can go wrong with a NAS; each has a text in the texts files (I18N-02). None of them carries text from the NAS.</summary>
 public static class NasErrors

@@ -10,7 +10,7 @@ namespace Nas;
 /// session name "nas-app", reads, and always logs out again. The password goes only in the body of the login POST, never into an address, a log or an error. Every API name, version and field marked <c>zu pruefen on DSM 6.2.4</c> is from the
 /// documentation or memory and has not been seen on the real NAS yet (the owner types the account in himself; nothing here contacts a real NAS in a test).
 /// </summary>
-public sealed class SynologyDsm62Adapter(HttpClient http, NasConnection connection, ITcpProbe tcp) : INasAdapter
+public sealed partial class SynologyDsm62Adapter(HttpClient http, NasConnection connection, ITcpProbe tcp) : INasAdapter
 {
     public const string Session = "nas-app";
     private static readonly JsonElement Empty = JsonDocument.Parse("{}").RootElement.Clone();
