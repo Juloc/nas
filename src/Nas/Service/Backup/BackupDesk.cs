@@ -65,10 +65,21 @@ public sealed class BackupDesk(NpgsqlDataSource db, NasStore store, NasAdapters 
     private Task ClaimAsync(string app, CancellationToken ct) =>
         db.InTransactionAsync(async (conn, tx) => await BackupStore.ClaimAsync(SqlTx.Over(conn, tx), app, clock.GetUtcNow(), ct), ct);
 
-    // every refusal is a line of the history with the code only, never a text of the NAS
+    // every refusal is a line of the history with the code, the step of the NAS it came from, DSM's number and the field names of an answer not understood: never a text or a value of the NAS
     private async Task<Result<BackupAnswer>> RefuseAsync(string app, Error error, CancellationToken ct)
     {
-        await db.InTransactionAsync(async (conn, tx) => await NasStore.AddEventAsync(SqlTx.Over(conn, tx), clock.GetUtcNow(), "refused", app, "", "backup:" + error.Code, ct), ct);
+        await db.InTransactionAsync(async (conn, tx) => await NasStore.AddEventAsync(SqlTx.Over(conn, tx), clock.GetUtcNow(), "refused", app, "", Detail(error), ct), ct);
         return error;
+    }
+
+    public static string Detail(Error error)
+    {
+        var f = error.Fields;
+        var d = "backup:" + error.Code;
+        if (f is null) return d;
+        if (f.TryGetValue("step", out var step)) d += "@" + step;
+        if (f.TryGetValue("dsm", out var dsm)) d += "#" + dsm;
+        if (f.TryGetValue("keys", out var keys)) d += " [" + keys + "]";
+        return d.Length > 200 ? d[..200] : d;
     }
 }

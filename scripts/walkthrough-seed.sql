@@ -46,6 +46,12 @@ insert into windows (id, days, from_min, to_min, label) values
   ('00000000-0000-7000-8000-0000000000b2', 96, 540, 1380, 'Wochenende');
 insert into events (at, kind, app, person, detail)
 select now() - g * interval '3 hours', (array['wake', 'sleep', 'lease', 'refused', 'read_failed'])[1 + g % 5], 'files', 'Ines', 'made-up row ' || g from generate_series(1, 60) g order by g desc;
+-- the newest lines as the app writes them, so the history shows a reason in words (a refusal with its step and DSM's number, a refusal with the app's reason, a check)
+insert into events (at, kind, app, person, detail) values
+  (now() - interval '40 minutes', 'check', 'nas', 'Ines', 'nas.auth_failed'),
+  (now() - interval '30 minutes', 'refused', 'docker', '', 'quiet_hours:Nachtsicherung'),
+  (now() - interval '20 minutes', 'lease', 'docker', 'Ines', 'new:Sicherungsziel einrichten'),
+  (now() - interval '19 minutes', 'refused', 'docker', '', 'backup:nas.unknown_answer@share.create#3301');
 
 -- Two live leases for the list of leases in the area "Zugriffe" (the rules of the migration exist already): made-up people and reasons, one with a reason long enough to wrap on a phone.
 insert into leases (id, app, person, reason, started_at, until) values
