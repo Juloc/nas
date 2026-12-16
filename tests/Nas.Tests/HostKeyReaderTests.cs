@@ -52,4 +52,11 @@ public class HostKeyReaderTests
         l.Start();
         return ((IPEndPoint)l.LocalEndpoint).Port;
     }
+
+    [Theory]
+    [InlineData("rsa-sha2-512", "ssh-rsa")]
+    [InlineData("rsa-sha2-256", "ssh-rsa")]
+    [InlineData("ssh-rsa", "ssh-rsa")]
+    [InlineData("ssh-ed25519", "ssh-ed25519")]
+    public void An_rsa_key_is_named_by_its_key_type_not_by_the_signature(string seen, string named) => Assert.Equal(named, HostKey.AlgorithmOf(seen));
 }
