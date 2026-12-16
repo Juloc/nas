@@ -14,7 +14,7 @@ jobs:
     # PostgreSQL for the database tests (each test makes its own schema). A throwaway account for this run only.
     services:
       postgres:
-        image: postgres:18
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_DB: base
           POSTGRES_USER: base
