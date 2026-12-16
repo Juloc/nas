@@ -31,16 +31,14 @@ nas.password_new_hint = It is stored encrypted and never shown again.
 nas.password_stored_hint = Leave empty to keep the stored password. A new one replaces it.
 nas.password_stored = A password is stored. It is not shown.
 nas.password_missing = No password stored yet.
-nas.check = Connection
-nas.check_text = Logs in with the saved account and out again. It changes nothing on the NAS.
-nas.check_button = Check connection
+nas.check_text = Saving logs in on the NAS with this account and out again, so you see at once whether it works. It changes nothing on the NAS.
+nas.save_check = Save and check
 nas.check_ok = The NAS accepted the account and the password and may be read.
 nas.automatics = Automatics
 nas.automatics_label = Put the NAS to sleep automatically
 nas.automatics_hint = Off: the app never asks the NAS and never puts it to sleep. On: it checks every 2 minutes and puts the NAS to sleep outside the time windows.
 
 hint.nas_saved = NAS saved.
-hint.nas_access_saved = Access saved.
 hint.nas_automatics_saved = Automatics saved.
 
 err.nas.unreachable = The NAS does not answer. Check power and network, the address and the port.

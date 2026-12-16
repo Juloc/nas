@@ -137,7 +137,7 @@ Today the server mounts two CIFS shares of the NAS with systemd automount (soft)
 
 ## 11. Pages, parts, data
 
-**Pages (base shell; desktop side menu, phone pill):** Übersicht, Zeitfenster, Zugriffe (apps, their kind and rate, active leases), Verlauf. Settings areas (app's own first): NAS (adapter, address, MAC, shares, and the waker: JulOS machine, person and Wake-on-LAN target), Zugang (DSM account name, password field, "Verbindung prüfen"), Wecken (waker). Übersicht leans to the phone (quick look and button), settings lean to the desktop (P-01).
+**Pages (base shell; desktop side menu, phone pill):** Übersicht, Zeitfenster, Zugriffe (apps, their kind and rate, active leases), Verlauf. Settings areas (app's own first): NAS (adapter, address, MAC, shares, and the waker: JulOS machine, person and Wake-on-LAN target), Zugang (DSM account name, password field, one button "Speichern und prüfen"), Wecken (waker). Übersicht leans to the phone (quick look and button), settings lean to the desktop (P-01).
 
 **Data:** `nas` (one row today: kind, address, MAC, shares, sealed account), `windows`, `rules` (per app), `leases`, `facts` (last 7 days, then one row per day), `events` (history: wake, sleep, lease, refused, read failed; last 2000). Time from `TimeProvider` (W-04), all settings with checks in the database (W-07).
 

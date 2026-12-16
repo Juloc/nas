@@ -31,16 +31,14 @@ nas.password_new_hint = Wird verschlüsselt gespeichert und nie wieder angezeigt
 nas.password_stored_hint = Leer lassen, um das gespeicherte Passwort zu behalten. Ein neues ersetzt es.
 nas.password_stored = Ein Passwort ist gespeichert. Es wird nicht angezeigt.
 nas.password_missing = Noch kein Passwort gespeichert.
-nas.check = Verbindung
-nas.check_text = Meldet sich mit dem gespeicherten Konto an und wieder ab. Es ändert nichts auf dem NAS.
-nas.check_button = Verbindung prüfen
+nas.check_text = Speichern meldet sich mit diesem Konto am NAS an und wieder ab, so siehst du sofort, ob es geht. Es ändert nichts auf dem NAS.
+nas.save_check = Speichern und prüfen
 nas.check_ok = Das NAS hat Konto und Passwort angenommen und darf gelesen werden.
 nas.automatics = Automatik
 nas.automatics_label = NAS automatisch schlafen legen
 nas.automatics_hint = Aus: Die App fragt das NAS nie und legt es nie schlafen. An: Alle 2 Minuten prüfen, außerhalb der Zeitfenster schlafen legen.
 
 hint.nas_saved = NAS gespeichert.
-hint.nas_access_saved = Zugang gespeichert.
 hint.nas_automatics_saved = Automatik gespeichert.
 
 err.nas.unreachable = Das NAS antwortet nicht. Strom und Netzwerk prüfen, Adresse und Port kontrollieren.
