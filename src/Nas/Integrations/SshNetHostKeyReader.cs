@@ -10,6 +10,9 @@ public sealed record HostKey(string Algorithm, string Fingerprint)
     /// <summary>The one text the door hands out: <c>"&lt;algorithm&gt; SHA256:..."</c>.</summary>
     public string Display => Algorithm + " " + Fingerprint;
 
+    /// <summary>The key's own type: SSH.NET names an RSA key by the signature it agreed on (<c>rsa-sha2-256</c>, <c>rsa-sha2-512</c>), while the key and its fingerprint are those of <c>ssh-rsa</c>, as <c>ssh-keygen -l</c> and known_hosts say.</summary>
+    public static string AlgorithmOf(string name) => name is "rsa-sha2-256" or "rsa-sha2-512" ? "ssh-rsa" : name;
+
     public static string FingerprintOf(byte[] key) => "SHA256:" + Convert.ToBase64String(SHA256.HashData(key)).TrimEnd('=');
 }
 
@@ -37,7 +40,7 @@ public sealed class SshNetHostKeyReader : IHostKeyReader
         using var client = new SshClient(info);
         client.HostKeyReceived += (_, e) =>
         {
-            seen = new HostKey(e.HostKeyName, HostKey.FingerprintOf(e.HostKey));
+            seen = new HostKey(HostKey.AlgorithmOf(e.HostKeyName), HostKey.FingerprintOf(e.HostKey));
             e.CanTrust = false;
         };
         try { await client.ConnectAsync(limit.Token); }
