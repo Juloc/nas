@@ -89,6 +89,10 @@ err.nas.agent_timeout = The host agent did not answer in time. The NAS may not h
 err.nas.waker_refused = The host agent does not allow waking this target. Check the wol line in its permission file.
 err.nas.waker_busy = The host agent is busy. Try again in a moment.
 err.nas.waker_failed = The host agent could not send the wake signal.
+err.nas.asleep = The NAS is asleep. Take a wake lease first, then ask again when it is awake.
+err.nas.backup_name_taken = The NAS already has a user or a folder with the backup name that this app did not make. Nothing was changed. Remove or rename it on the NAS first.
+err.nas.backup_no_volume = No share is set in the app, or the first one is not on the NAS, so the app cannot tell on which volume to put the backup folder.
+err.nas.host_key_failed = The SSH host key of the NAS could not be read. Check that SFTP is on and the port answers.
 
 aitool.nas_wake.title = Wake the NAS
 aitool.nas_wake.text = The AI wakes the NAS for at most 10 minutes, once an hour at most, only between 07:00 and 23:00. The app's own limits still hold.

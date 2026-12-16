@@ -89,6 +89,10 @@ err.nas.agent_timeout = Der Host-Agent hat nicht rechtzeitig geantwortet. Das NA
 err.nas.waker_refused = Der Host-Agent erlaubt das Wecken dieses Ziels nicht. Die Zeile wol in seiner Berechtigungsdatei prüfen.
 err.nas.waker_busy = Der Host-Agent ist beschäftigt. In einem Moment nochmal versuchen.
 err.nas.waker_failed = Der Host-Agent konnte das Weckzeichen nicht senden.
+err.nas.asleep = Das NAS schläft. Zuerst eine Weck-Frist nehmen, dann nochmal fragen, wenn es wach ist.
+err.nas.backup_name_taken = Das NAS hat schon einen Benutzer oder einen Ordner mit dem Backup-Namen, den diese App nicht angelegt hat. Nichts wurde geändert. Erst auf dem NAS entfernen oder umbenennen.
+err.nas.backup_no_volume = In der App ist keine Freigabe eingetragen, oder die erste ist nicht auf dem NAS; so weiß die App nicht, auf welchem Volume der Backup-Ordner liegen soll.
+err.nas.host_key_failed = Der SSH-Hostschlüssel des NAS ließ sich nicht lesen. Prüfen, ob SFTP an ist und der Port antwortet.
 
 aitool.nas_wake.title = NAS wecken
 aitool.nas_wake.text = Die KI weckt das NAS für höchstens 10 Minuten, höchstens einmal pro Stunde und nur zwischen 07:00 und 23:00 Uhr. Die Grenzen der App gelten weiter.

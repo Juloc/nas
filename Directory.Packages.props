@@ -18,6 +18,8 @@
     <!-- Thumbnails of pictures (FILE-06): NetVips (MIT) is the binding, NetVips.Native (libvips, LGPL-2.1) the native library for every platform. Exact versions; libvips is kept up to date (decision 410, OPS-07). -->
     <PackageVersion Include="NetVips" Version="3.2.0" />
     <PackageVersion Include="NetVips.Native" Version="8.18.8" />
+    <!-- CODE-02 exception: SSH.NET (MIT), exactly 2026.0.1: the owner's own yes in the NAS chat (2026-12-16). Used only to read the NAS's SSH host key (the backup target, decision 27); it logs in nowhere. It brings BouncyCastle.Cryptography. -->
+    <PackageVersion Include="SSH.NET" Version="2026.0.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
   </ItemGroup>
