@@ -18,12 +18,13 @@ One container plus PostgreSQL, built on the shared base (version 2.0.1-dev.29, a
 
 Other apps do not read the NAS themselves and never wake it on their own: they ask this app, which keeps the rules (PLAN 6, 8, DECISIONS 3, 17 to 22). Addresses below are made up (`nas-app.example.com`).
 
-**Connect once** (CONTRACT-03). The owner opens `Connect to another app` in the asking app (or the asking app sends the browser to `https://nas-app.example.com/connect?app=files&return=...&want=nas.status,nas.wake&state=...&code_challenge=...&code_challenge_method=S256`), signs in here and ticks what the app may do. The asking app's server then fetches its key once and keeps it sealed. Two scopes:
+**Connect once** (CONTRACT-03). The owner opens `Connect to another app` in the asking app (or the asking app sends the browser to `https://nas-app.example.com/connect?app=files&return=...&want=nas.status,nas.wake&state=...&code_challenge=...&code_challenge_method=S256`), signs in here and ticks what the app may do. The asking app's server then fetches its key once and keeps it sealed. Three scopes:
 
 | Scope | Opens |
 |---|---|
 | `nas.status` | `GET /api/nas/v1/status` |
 | `nas.wake` | `POST /api/nas/v1/leases`, `POST /api/nas/v1/leases/{id}/renew`, `DELETE /api/nas/v1/leases/{id}` |
+| `nas.backup` | `POST /api/nas/v1/backup-target`, `GET /api/nas/v1/backup-target` (and nothing else; the other scopes do not open these) |
 
 The name the app gives at connect (`app=files`) is its name here: it must be one of the rows of the table `rules` (`files`, `paper`, `jularr`, `ai`, `care`, written lower case, letters, digits and `-`), or it is "not allowed". The key can be taken back on `/settings/connected-apps`. Each call carries `Authorization: Bearer <key>`; a missing, wrong or revoked key, or one without the scope, is `401`. Every answer is JSON; a refusal is `{"code": "...", "message": "...", "retryAfter": 123}` (`retryAfter` only for a wait).
 
@@ -56,3 +57,19 @@ Keep the NAS awake while the person works: `POST /api/nas/v1/leases/{id}/renew` 
 **The AI** has two ways: through the hub (the `ai` app connects here with the scope `tools`, and the tool door `POST /api/mcp/v1` shows `nas_status`, `nas_wake` and `nas_release`), or with a person's access token. A tool call counts as the app `ai`: kind auto, once in 60 minutes, 07:00 to 23:00, a lease of 10 minutes. `nas_wake` asks first until the owner frees it on `/settings/ai-tools`; its undo is `nas_release`.
 
 **The waker.** This app wakes the NAS through the JulOS host agent on the server. In JulOS the app needs the right `agent` (connect this app to the hub on `/settings/connect` and tick "Send requests to the host agent"); in the settings area "NAS" the owner types the id of the machine, the id of the person it belongs to and the target name (the `wol nas ...` line in the agent's permission file). Without them nothing is woken and the door answers `503 nas.no_waker`.
+
+**A backup target** (scope `nas.backup`, for the docker app's machine backup). The NAS app makes, through the DSM Web API with the account the owner saved, one SFTP target for a caller to push its backups to. The caller chooses no name, and its app name needs no row in `rules` (this scope makes no wake). Take a `nas.wake` lease first and hold it for the whole backup job: while the NAS is asleep the door answers `503 nas.asleep` without asking the NAS (and without waking it).
+
+```text
+POST https://nas-app.example.com/api/nas/v1/backup-target          (no body)
+200 {"host":"192.0.2.20","port":22,"user":"app-backup","folder":"app-backup","password":"<40 letters and digits>",
+     "hostKey":"ssh-ed25519 SHA256:<43 characters, base64 without padding>"}
+GET https://nas-app.example.com/api/nas/v1/backup-target
+200 the same without "password"         404 {"code":"backup_not_found"} while none has been made
+409 {"code":"nas.backup_name_taken"}    the NAS has a user or folder named app-backup that this app did not make; nothing was changed (the owner removes or renames it)
+503 {"code":"nas.asleep"}               (also nas.not_configured, nas.backup_no_volume, nas.host_key_failed, nas.unreachable, nas.denied, nas.api_unsupported, nas.unknown_answer)
+```
+
+What it makes: a user `app-backup` (no other right), a shared folder `app-backup` on the volume of the first share saved in "NAS" (Settings), read-write for that user there and an explicit deny for that user on every other share that exists, and SFTP switched on at the port it already has. `host` is the NAS's address from the settings, `port` the SFTP port, `hostKey` the SSH host key of that port as `<algorithm> SHA256:<fingerprint>`: pin it. The password is new on every POST, answered in that one answer and never stored, logged or shown again (the table `backup_target` has no column for it); a second POST sets a new password (rotation), so the caller keeps the answer. A `GET` never asks the NAS. The history has one line per call (app, `made` or `renewed`, or the refusal's code), never a secret.
+
+A user or folder with that name that this app did not make is the owner's and is never taken over. A step that fails after the names were written down (a failed host key read, say) leaves the target half made: the next POST finishes it. Shares made later are not denied until the next POST. Every DSM call of this is marked "zu pruefen on DSM 6.2.4" in `SynologyBackup.cs` and has not been seen on the real NAS.

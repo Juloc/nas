@@ -28,3 +28,4 @@ One sentence per decision, with its reason (C-11).
 24. ~~No stopgap in this app; the app waits for base's tag (the owner's order, 2026-12-13).~~ Replaced by the owner's course change of 2026-12-13 evening (core rule C-14 2.2): a missing shared part is built by this chat directly in base, on a base branch, and used through a base dev tag.
 25. The first release comes only together with Files' "NAS aufwecken?" and the AI tools (the owner's answer, 2026-12-13).
 26. The pages are built from base parts; a missing part is built in base (C-14) (the owner's answer, 2026-12-13).
+27. SSH.NET 2026.0.1 is the one package added beyond the base, by the owner's own yes in the NAS chat (2026-12-16), and it only reads the NAS's SSH host key (it connects, takes the key and refuses it, so nothing logs in), because the backup target must hand the caller a key to pin and writing an SSH client ourselves is out (CODE-02, CODE-13); it brings BouncyCastle.Cryptography.

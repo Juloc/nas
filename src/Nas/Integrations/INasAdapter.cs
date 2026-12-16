@@ -31,7 +31,17 @@ public interface INasAdapter
 
     /// <summary>"Verbindung prüfen": a login and a logout, and a read that only an administrator may make.</summary>
     Task<Result<None>> CheckAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Makes or renews the backup target (STATE 3b): the user and the shared folder of <paramref name="request"/>, the folder read-write for that user, an explicit deny for that user on every other share, SFTP on at its current port. Answers the SFTP port.
+    /// A user or folder that is on the NAS while the app has no record of making it (<see cref="BackupTargetRequest.Known"/> false) is the owner's own: it is refused with <see cref="NasErrors.BackupNameTaken"/> and nothing is changed.
+    /// <paramref name="claim"/> runs once the names are checked and before the first change, so the app has written down what it is about to make even when a later step fails.
+    /// </summary>
+    Task<Result<int>> EnsureBackupTargetAsync(BackupTargetRequest request, Func<CancellationToken, Task> claim, CancellationToken ct);
 }
+
+/// <summary>What the backup target needs: the names, the share whose volume holds the folder (the first configured share), the new password (only ever sent in a POST body) and whether the app made the target before.</summary>
+public sealed record BackupTargetRequest(string User, string Folder, string FirstShare, NasSecret Password, bool Known);
 
 /// <summary>The stable codes of what can go wrong with a NAS; each has a text in the texts files (I18N-02). None of them carries text from the NAS.</summary>
 public static class NasErrors
@@ -41,7 +51,9 @@ public static class NasErrors
         // the waker through the hub (PLAN 5): what can go wrong between this app, the hub, the host agent and the packet
         NoAgentRight = "nas.no_agent_right", HubDenied = "nas.hub_denied", HubUnreachable = "nas.hub_unreachable", HubBusy = "nas.hub_busy", HostNotFound = "nas.host_not_found",
         NoAgent = "nas.no_agent", AgentOffline = "nas.agent_offline", AgentBadAnswer = "nas.agent_bad_answer", AgentTimeout = "nas.agent_timeout",
-        WakerRefused = "nas.waker_refused", WakerBusy = "nas.waker_busy", WakerFailed = "nas.waker_failed";
+        WakerRefused = "nas.waker_refused", WakerBusy = "nas.waker_busy", WakerFailed = "nas.waker_failed",
+        // the backup target (STATE 3b): the NAS is asleep (the caller takes a nas.wake lease first), the user or folder is the owner's own, no volume to put the folder on, the SSH host key could not be read
+        Asleep = "nas.asleep", BackupNameTaken = "nas.backup_name_taken", BackupNoVolume = "nas.backup_no_volume", HostKeyFailed = "nas.host_key_failed";
 
     public static Error Of(string code, string message) => new(ErrorKind.Unavailable, code, message);
 }

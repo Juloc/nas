@@ -65,6 +65,7 @@ nas.wol_target_hint = The name of the NAS in the agent's permission file (the li
 
 connect.scope.nas_status = Read whether the NAS is asleep, waking or awake, and its address
 connect.scope.nas_wake = Ask the NAS to stay awake or wake it (a lease), within the rules of this app
+connect.scope.nas_backup = Ask the NAS for a backup place: a user and a folder only for backups, with a new password each time
 linkto.want.agent = Send requests to the host agent (to wake the NAS with Wake-on-LAN)
 
 err.wake_not_allowed = This app may not wake the NAS (or not now).
@@ -89,6 +90,11 @@ err.nas.agent_timeout = The host agent did not answer in time. The NAS may not h
 err.nas.waker_refused = The host agent does not allow waking this target. Check the wol line in its permission file.
 err.nas.waker_busy = The host agent is busy. Try again in a moment.
 err.nas.waker_failed = The host agent could not send the wake signal.
+err.nas.asleep = The NAS is asleep. Take a wake lease first, then ask again when it is awake.
+err.nas.backup_name_taken = The NAS already has a user or a folder with the backup name that this app did not make. Nothing was changed. Remove or rename it on the NAS first.
+err.nas.backup_no_volume = No share is set in the app, or the first one is not on the NAS, so the app cannot tell on which volume to put the backup folder.
+err.nas.host_key_failed = The SSH host key of the NAS could not be read. Check that SFTP is on and the port answers.
+err.backup_not_found = No backup target has been made yet.
 
 aitool.nas_wake.title = Wake the NAS
 aitool.nas_wake.text = The AI wakes the NAS for at most 10 minutes, once an hour at most, only between 07:00 and 23:00. The app's own limits still hold.
@@ -183,6 +189,7 @@ nas.event.kind.refused = Refused
 nas.event.kind.read_failed = Read failed
 nas.event.kind.check = Check
 nas.event.kind.settings = Setting
+nas.event.kind.backup = Backup target
 hint.nas_plan_saved = Saved.
 hint.nas_window_deleted = Window deleted.
 hint.nas_rule_saved = Rule saved.

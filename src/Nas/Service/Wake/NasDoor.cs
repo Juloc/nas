@@ -4,6 +4,7 @@ using Base.Accounts;
 using Base.Core;
 using Base.Service;
 using Base.Web;
+using Nas.Backup;
 
 namespace Nas.Wake;
 
@@ -14,13 +15,15 @@ public sealed record LeaseBody(string? Reason = null, int? Minutes = null, bool 
 public sealed record RenewBody(int? Minutes = null);
 
 /// <summary>
-/// The door <c>/api/nas/v1</c> for other apps (PLAN 8, SEC-07): the key of a connected app with the scope <c>nas.status</c> (GET /status) or <c>nas.wake</c> (everything else) opens it, a wrong, revoked or too weak key is a 401 before anything
+/// The door <c>/api/nas/v1</c> for other apps (PLAN 8, SEC-07): the key of a connected app with the scope <c>nas.status</c> (GET /status), <c>nas.backup</c> (/backup-target) or <c>nas.wake</c> (everything else) opens it, a wrong, revoked or too weak key is a 401 before anything
 /// else; the calling app is what <see cref="ConnectedApps.Current"/> says, never what the body says. The routes call services of the area Door and turn the result into the status of PLAN 8: 202 (the NAS is waking), 200, 204, 429 with
 /// <c>retryAfter</c>, 403 with a <c>code</c>, 409 paused. Every answer, a refusal too, is <c>{"code","message"}</c> (plus <c>retryAfter</c>) and never carries a key or a text of another server.
 /// </summary>
 public static class NasDoor
 {
-    public const string Prefix = "/api/nas/v1", StatusScope = "nas.status", WakeScope = "nas.wake";
+    public const string Prefix = "/api/nas/v1", StatusScope = "nas.status", WakeScope = "nas.wake", BackupScope = "nas.backup";
+
+    private const string BackupPath = "/backup-target";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
@@ -29,7 +32,8 @@ public static class NasDoor
     private static ValueTask<bool> Check(HttpContext ctx)
     {
         var status = HttpMethods.IsGet(ctx.Request.Method) && ctx.Request.Path.Equals(Prefix + "/status", StringComparison.OrdinalIgnoreCase);
-        return ctx.RequestServices.GetRequiredService<ConnectedApps>().PassAsync(ctx, status ? StatusScope : WakeScope);
+        var backup = ctx.Request.Path.Equals(Prefix + BackupPath, StringComparison.OrdinalIgnoreCase);          // both methods: a key that may make the target may read it, and no other scope may
+        return ctx.RequestServices.GetRequiredService<ConnectedApps>().PassAsync(ctx, status ? StatusScope : backup ? BackupScope : WakeScope);
     }
 
     public static IEndpointRouteBuilder MapNasDoor(this IEndpointRouteBuilder routes)
@@ -55,6 +59,13 @@ public static class NasDoor
             if (!Caller(ctx, out var app, out var owner)) return;
             await Serve(ctx, ctx.RequestServices.GetRequiredService<DoorEndLease>(), new LeaseEnd(app, owner, id), _ => (204, null));
         });
+        // the backup target (STATE 3b): the scope nas.backup opens exactly these two; the caller chooses no name, the door takes the app from the key
+        g.MapPost(BackupPath, async (HttpContext ctx) =>
+        {
+            if (!Caller(ctx, out var app, out _)) return;
+            await Serve(ctx, ctx.RequestServices.GetRequiredService<DoorMakeBackupTarget>(), new BackupAsk(app), a => (200, a));
+        });
+        g.MapGet(BackupPath, (HttpContext ctx) => Serve(ctx, ctx.RequestServices.GetRequiredService<DoorReadBackupTarget>(), new None(), a => (200, a)));
         return routes;
     }
 
