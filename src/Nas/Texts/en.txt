@@ -97,7 +97,7 @@ aitool.nas_release.text = The AI ends the lease it made, so the NAS may sleep ag
 
 settings.nas_windows = Windows
 settings.nas_windows_sub = When the NAS stays awake
-settings.nas_rules = Access
+settings.nas_rules = Wake rules
 settings.nas_rules_sub = Which app may wake it, and how
 settings.nas_history = History
 settings.nas_history_sub = What happened and who asked
@@ -133,7 +133,7 @@ nas.quick.skip_text = The windows that start today are skipped once.
 nas.quick.skip = Not this evening
 nas.quick.skipped = The windows are skipped today.
 nas.quick.skip_clear = Take back
-nas.rules_title = Access
+nas.rules_title = Wake rules
 nas.rules_intro = Which app may wake the NAS, when and how, and which leases are running now.
 nas.rules = Rules
 nas.rule.app = App
