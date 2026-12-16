@@ -9,10 +9,10 @@ public sealed record WakeRule(string App, WakeKind Kind, int EveryMinutes, int H
 }
 
 /// <summary>One request for a lease. <paramref name="FromOwnUi"/> is the person's own button in the NAS app itself.</summary>
-/// <paramref name="ByPerson"/>: a person pressed a button in the calling app for this lease (the door's confirmed with a person); an "auto" app is then not held to its hours, only to its least time and the daily cap.
+/// <paramref name="ByPerson"/>: a person pressed a button in the calling app for this lease (the door's confirmed with a person); the app's automatic limits (its hours, its least time, the daily cap) then do not hold, only the pause switch for a real wake.
 public sealed record WakeAsk(string App, bool Confirmed, bool FromOwnUi, bool NasAwake, bool AutomaticsOn, bool CareWindowOpen, bool ByPerson = false);
 
-/// <summary>What the history says: when this app last got a lease, and how many real wakes (the NAS was off) happened on the local day.</summary>
+/// <summary>What the history says: when this app last really woke the NAS without a person's click (a lease on an awake NAS and a person's click do not count), and how many real wakes happened on the local day.</summary>
 public sealed record WakeHistory(DateTimeOffset? LastLeaseOfApp, int WakesToday);
 
 public sealed record WakeVerdict(bool Allowed, string Code, int RetryAfterSeconds = 0)
@@ -38,7 +38,9 @@ public static class Rates
         if (rule.Kind == WakeKind.Ask && !ask.Confirmed) return new WakeVerdict(false, WakeCodes.NotConfirmed);
         if (rule.Kind == WakeKind.Own && !ask.CareWindowOpen) return new WakeVerdict(false, WakeCodes.OutsideCare);
         var local = TimeZoneInfo.ConvertTime(now, zone);
-        if (!rule.AllDay && !(rule.Kind == WakeKind.Auto && ask.ByPerson) && !InHours(local.Hour * 60 + local.Minute, rule.HoursFrom, rule.HoursTo)) return new WakeVerdict(false, WakeCodes.QuietHours);
+        // a person's click in the calling app is never held to the app's automatic limits (hours, least time, daily cap); the history keeps its line
+        if (ask.ByPerson) return !ask.NasAwake && !ask.AutomaticsOn ? new WakeVerdict(false, WakeCodes.Paused) : WakeVerdict.Ok;
+        if (!rule.AllDay && !InHours(local.Hour * 60 + local.Minute, rule.HoursFrom, rule.HoursTo)) return new WakeVerdict(false, WakeCodes.QuietHours);
         if (rule.EveryMinutes > 0 && history.LastLeaseOfApp is { } last && now < last.AddMinutes(rule.EveryMinutes))
             return new WakeVerdict(false, WakeCodes.TooSoon, (int)Math.Ceiling((last.AddMinutes(rule.EveryMinutes) - now).TotalSeconds));
         // a lease on a NAS that is awake wakes nothing: the pause switch and the daily cap only count for a real wake

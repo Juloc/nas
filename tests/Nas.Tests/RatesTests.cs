@@ -124,10 +124,14 @@ public class RatesTests
     }
 
     [Fact]
-    public void A_persons_click_lets_an_auto_app_wake_outside_its_hours_but_not_past_the_cap()
+    public void A_persons_click_is_held_to_no_automatic_limit_of_the_app_only_to_the_pause_switch_for_a_real_wake()
     {
-        Assert.True(Rates.Check(Docker, new WakeAsk("docker", true, false, false, true, false, ByPerson: true), None, At(14), Utc, 12).Allowed);
-        Assert.Equal(WakeCodes.DailyCap, Rates.Check(Docker, new WakeAsk("docker", true, false, false, true, false, ByPerson: true), new WakeHistory(null, 12), At(14), Utc, 12).Code);
+        var click = new WakeAsk("docker", true, false, false, true, false, ByPerson: true);
+        Assert.True(Rates.Check(Docker, click, None, At(14), Utc, 12).Allowed);          // outside its hours
+        Assert.True(Rates.Check(Docker, click, new WakeHistory(At(13, 30), 1), At(14), Utc, 12).Allowed);          // within its least time
+        Assert.True(Rates.Check(Docker, click, new WakeHistory(null, 12), At(14), Utc, 12).Allowed);          // past the daily cap
+        Assert.Equal(WakeCodes.Paused, Rates.Check(Docker, click with { AutomaticsOn = false }, None, At(14), Utc, 12).Code);
+        Assert.True(Rates.Check(Docker, click with { AutomaticsOn = false, NasAwake = true }, None, At(14), Utc, 12).Allowed);
         // the AI's tool path says confirmed but is no person's click: its hours still hold
         Assert.Equal(WakeCodes.QuietHours, Rates.Check(Ai, Ask("ai", confirmed: true), None, At(2), Utc, 12).Code);
         // a setup by day does not block the night

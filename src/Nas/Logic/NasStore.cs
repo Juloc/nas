@@ -110,11 +110,11 @@ public sealed class NasStore(SecretBox box)
             static r => new WakeRuleRow(new WakeRule(r.GetString(0), r.GetString(1) switch { "auto" => WakeKind.Auto, "own" => WakeKind.Own, _ => WakeKind.Ask }, r.GetInt32(2), r.GetInt32(3), r.GetInt32(4)),
                 new LeaseRule(r.GetInt32(5), r.GetInt32(6))), ct, app)).FirstOrDefault();
 
-    /// <summary>What the history says of one app: when it last got a lease, and the real wakes (a wake that was sent) since <paramref name="dayStart"/>, the start of the local day.</summary>
+    /// <summary>What the history says of one app: when it last really woke the NAS without a person's click (detail "sent"; a person's click is "sent:person", a lease on an awake NAS wakes nothing), and the real wakes of all apps since <paramref name="dayStart"/>, the start of the local day.</summary>
     public static async Task<WakeHistory> ReadHistoryAsync(SqlTx tx, string app, DateTimeOffset dayStart, CancellationToken ct)
     {
-        var last = (await tx.QueryAsync("select max(started_at) from leases where app = $1", static r => r.IsDBNull(0) ? (DateTimeOffset?)null : r.GetFieldValue<DateTimeOffset>(0), ct, app))[0];
-        var wakes = (await tx.QueryAsync("select count(*)::int from events where kind = 'wake' and detail = 'sent' and at >= $1", static r => r.GetInt32(0), ct, dayStart))[0];
+        var last = (await tx.QueryAsync("select max(at) from events where kind = 'wake' and detail = 'sent' and app = $1", static r => r.IsDBNull(0) ? (DateTimeOffset?)null : r.GetFieldValue<DateTimeOffset>(0), ct, app))[0];
+        var wakes = (await tx.QueryAsync("select count(*)::int from events where kind = 'wake' and detail in ('sent', 'sent:person') and at >= $1", static r => r.GetInt32(0), ct, dayStart))[0];
         return new WakeHistory(last, wakes);
     }
 

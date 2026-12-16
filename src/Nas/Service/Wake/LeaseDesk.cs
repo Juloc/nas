@@ -78,7 +78,7 @@ public sealed class LeaseDesk(NpgsqlDataSource db, NasAdapters adapters, IWaker 
             if (wake)
             {
                 await NasStore.MarkWakeSentAsync(t, now, r.App, r.Person, ct);
-                await NasStore.AddEventAsync(t, now, "wake", r.App, r.Person, "sent", ct);          // this is what the daily cap counts: a wake that was really sent
+                await NasStore.AddEventAsync(t, now, "wake", r.App, r.Person, r.ByPerson ? "sent:person" : "sent", ct);          // the daily cap counts both; the least time of the app only "sent"
             }
         }, ct);
         if (wake) signal.Poke();          // the loop watches the NAS from now on
