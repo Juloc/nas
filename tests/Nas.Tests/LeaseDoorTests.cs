@@ -104,7 +104,7 @@ public class LeaseDoorTests
         Assert.Equal(new WakeTarget(DoorKit.HostId, DoorKit.HostId[..^1] + "2", "nas"), sent);          // the target of the settings, never the caller's person
         Assert.True(k.Tcp.Asks > 0);          // it looked whether the NAS was off
         var events = await k.EventsAsync();
-        Assert.Contains(events, e => e is ("wake", "files", "person-1", "sent"));
+        Assert.Contains(events, e => e is ("wake", "files", "person-1", "sent:person"));
         Assert.Contains(events, e => e is ("lease", "files", "person-1", "new:open folder media"));
         Assert.NotNull(await k.ScalarAsync<DateTimeOffset?>("select wake_sent_at from nas"));          // the loop watches from here
     }
@@ -153,6 +153,26 @@ public class LeaseDoorTests
         k.Clock.Advance(TimeSpan.FromMinutes(30));
         Assert.Equal(HttpStatusCode.Accepted, (await k.SendAsync(HttpMethod.Post, "/leases", ai, new { reason = "later" })).Status);
         Assert.Equal(2, k.Waker.Sent.Count);
+    }
+
+    [Fact]
+    public async Task A_persons_click_passes_the_apps_hours_and_least_time_and_does_not_block_the_nightly_run()
+    {
+        await using var k = await DoorKit.StartAsync();
+        var (docker, _) = await k.ConnectAsync("docker", Both);
+        var click = new { reason = "Sicherungsziel einrichten", minutes = 15, confirmed = true, person = "person-1" };
+        Assert.Equal(HttpStatusCode.Accepted, (await k.SendAsync(HttpMethod.Post, "/leases", docker, click)).Status);          // noon: outside 03:00-05:00
+        k.Clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.Equal(HttpStatusCode.Accepted, (await k.SendAsync(HttpMethod.Post, "/leases", docker, click)).Status);          // within its 2 hours
+        Assert.Equal(2, k.Waker.Sent.Count);
+        Assert.Contains(await k.EventsAsync(), e => e is ("wake", "docker", "person-1", "sent:person"));
+
+        // the night: the clicks do not count against the least time of the nightly run
+        k.Clock.Advance(TimeSpan.FromHours(16.5));          // 04:40
+        var night = new { reason = "Nachtsicherung", minutes = 120 };
+        Assert.Equal(HttpStatusCode.Accepted, (await k.SendAsync(HttpMethod.Post, "/leases", docker, night)).Status);
+        k.Clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.Equal("too_soon", Code((await k.SendAsync(HttpMethod.Post, "/leases", docker, night)).Body));          // its own real wake does count
     }
 
     [Fact]
@@ -290,7 +310,7 @@ public class LeaseDoorTests
         }
         Assert.Equal(0L, await k.ScalarAsync<long>("select count(*) from leases"));
         Assert.Null(await k.ScalarAsync<DateTimeOffset?>("select wake_sent_at from nas"));
-        Assert.DoesNotContain(await k.EventsAsync(), e => e.Kind == "wake" && e.Detail == "sent");          // a wake that was not sent does not count
+        Assert.DoesNotContain(await k.EventsAsync(), e => e.Kind == "wake" && e.Detail.StartsWith("sent", StringComparison.Ordinal));          // a wake that was not sent does not count
         k.Waker.Fail = null;
         Assert.Equal(HttpStatusCode.Accepted, (await k.SendAsync(HttpMethod.Post, "/leases", files, new { reason = "folder", confirmed = true })).Status);          // and the next try works
     }
