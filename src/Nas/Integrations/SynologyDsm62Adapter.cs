@@ -260,7 +260,7 @@ public sealed partial class SynologyDsm62Adapter(HttpClient http, NasConnection 
             402 or 105 or 106 or 107 or 119 => NasErrors.Of(NasErrors.Denied, "The account may not do this on the NAS."),
             403 or 404 => NasErrors.Of(NasErrors.TwoStep, "The account asks for a 2-step code, which this app cannot give."),
             101 or 102 or 103 or 104 => NasErrors.Of(NasErrors.ApiUnsupported, "The NAS does not know this API call."),
-            _ => NasErrors.Of(NasErrors.UnknownAnswer, "The NAS answered with an error this app does not know."),
+            _ => NasErrors.Of(NasErrors.UnknownAnswer, "The NAS answered with an error this app does not know.") with { Fields = new Dictionary<string, string> { ["dsm"] = code.ToString(CultureInfo.InvariantCulture) } },
         };
     }
 }

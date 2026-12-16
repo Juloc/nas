@@ -20,8 +20,29 @@ public sealed class NasHistoryPage(ReadNasHistory read) : Page
         new("nas.event.kind", static (ref Html h, EventRow e) => h.T("nas.event.kind." + e.Kind)),
         new("nas.event.app", static (ref Html h, EventRow e) => h.Text(e.App)) { From = ColumnFrom.M },
         new("nas.event.person", static (ref Html h, EventRow e) => h.Text(e.Person)) { From = ColumnFrom.M },
-        new("nas.event.detail", static (ref Html h, EventRow e) => h.Text(e.Detail)) { From = ColumnFrom.L },
+        new("nas.event.detail", static (ref Html h, EventRow e) => Reason(ref h, e.Detail)) { OwnLine = true },
     ];
+
+    /// <summary>
+    /// The detail in words where the app has a text for its code (<c>err.&lt;code&gt;</c>): a code alone ("nas.auth_failed"), a code and what the app said it was for ("quiet_hours:Nachtsicherung"), or what was
+    /// refused and its code ("backup:nas.unknown_answer@share.create#3301"; the step and DSM's number stay as they are behind the text). Anything else is shown as it was written.
+    /// </summary>
+    internal static void Reason(ref Html h, string detail)
+    {
+        if (detail.Length == 0) return;
+        if (h.Texts.TryGet("err." + detail, out _)) { h.T("err." + detail); return; }
+        var colon = detail.IndexOf(':');
+        if (colon > 0)
+        {
+            var head = detail[..colon];
+            var rest = detail[(colon + 1)..];
+            if (h.Texts.TryGet("err." + head, out _)) { h.T("err." + head); h.Text(" · " + rest); return; }
+            var end = rest.IndexOfAny(['@', '#', ' ']);
+            var code = end < 0 ? rest : rest[..end];
+            if (h.Texts.TryGet("err." + code, out _)) { h.T("err." + code); h.Text(" (" + head + (end < 0 ? "" : rest[end..]) + ")"); return; }
+        }
+        h.Text(detail);
+    }
 
     public override async ValueTask Load(PageContext c)
     {

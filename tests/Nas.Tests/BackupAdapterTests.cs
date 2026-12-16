@@ -54,6 +54,39 @@ public class BackupAdapterTests
         Assert.Equal("logout", failing.Requests.Last().Form["method"]);          // the session is ended whatever happened
     }
 
+    [Fact]
+    public async Task A_refusal_names_the_step_and_dsms_number_and_an_answer_not_understood_names_its_fields_but_never_a_value()
+    {
+        var (adapter, dsm) = Make();
+        dsm.Override = (api, method) => api == "SYNO.Core.Share" && method == "create" ? FakeDsm.Fail(3301) : null;
+        var r = await adapter.EnsureBackupTargetAsync(Ask(), _ => Task.CompletedTask, default);
+        Assert.Equal(NasErrors.UnknownAnswer, r.Error!.Code);
+        Assert.Equal("backup:nas.unknown_answer@share.create#3301", Nas.Backup.BackupDesk.Detail(r.Error));
+
+        var (second, odd) = Make();
+        odd.Override = (api, method) => api == "SYNO.Core.FileServ.FTP.SFTP" && method == "get" ? FakeDsm.Ok("{\"enable\":false,\"secret_port\":\"x\"}") : null;
+        var s = await second.EnsureBackupTargetAsync(Ask(), _ => Task.CompletedTask, default);
+        Assert.Equal("backup:nas.unknown_answer@sftp.get [enable,secret_port]", Nas.Backup.BackupDesk.Detail(s.Error!));
+        Assert.DoesNotContain(NewPassword, Nas.Backup.BackupDesk.Detail(s.Error!));
+    }
+
+    [Fact]
+    public async Task An_sftp_port_named_portnum_is_read_and_given_back_under_the_same_name()
+    {
+        var (adapter, dsm) = Make();
+        string? sent = null;
+        dsm.Override = (api, method) => (api, method) switch
+        {
+            ("SYNO.Core.FileServ.FTP.SFTP", "get") => FakeDsm.Ok("{\"enable\":false,\"portnum\":2022}"),
+            ("SYNO.Core.FileServ.FTP.SFTP", "set") => (sent = dsm.Requests.Last().Form.GetValueOrDefault("portnum")) is null ? FakeDsm.Fail(120) : FakeDsm.Ok("{}"),
+            _ => null,
+        };
+        var r = await adapter.EnsureBackupTargetAsync(Ask(), _ => Task.CompletedTask, default);
+        Assert.True(r.Ok, r.Error?.Code);
+        Assert.Equal(2022, r.Value);
+        Assert.Equal("2022", sent);
+    }
+
     [Theory]
     [InlineData("user")]
     [InlineData("folder")]
