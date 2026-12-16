@@ -44,7 +44,8 @@ public static class NasDoor
         {
             if (await ReadAsync(ctx, new LeaseBody(), optional: false) is not { } b) return;
             if (!Caller(ctx, out var app, out var owner)) return;
-            var input = new LeaseRequest(app, owner, (b.Person ?? "").Trim(), (b.Reason ?? "").Trim(), b.Minutes, b.Confirmed);
+            var person = (b.Person ?? "").Trim();
+            var input = new LeaseRequest(app, owner, person, (b.Reason ?? "").Trim(), b.Minutes, b.Confirmed, ByPerson: b.Confirmed && person.Length > 0);
             // 202: the NAS is waking and the lease holds from now; 200: it is up
             await Serve(ctx, ctx.RequestServices.GetRequiredService<DoorRequestLease>(), input, a => (a.State == NasStates.Awake ? 200 : 202, new { leaseId = a.LeaseId, state = a.State, readyInSeconds = a.ReadyInSeconds, until = a.Until }));
         });
