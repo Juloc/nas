@@ -110,4 +110,16 @@ public class RatesTests
     {
         Assert.Equal(WakeCodes.NotAllowed, Rates.Check(null, Ask("stranger", confirmed: true), None, At(12), Utc, 12).Code);
     }
+
+    // the docker app's nightly backup (migration 005): auto, 03:00 to 05:00, at most once in 20 hours, no click
+    private static readonly WakeRule Docker = new("docker", WakeKind.Auto, 1200, 3 * 60, 5 * 60);
+
+    [Fact]
+    public void The_nightly_backup_wakes_without_a_click_only_in_its_hours_and_once_a_night()
+    {
+        Assert.True(Rates.Check(Docker, Ask("docker"), None, At(3, 30), Utc, 12).Allowed);
+        Assert.Equal(WakeCodes.QuietHours, Rates.Check(Docker, Ask("docker"), None, At(12), Utc, 12).Code);
+        Assert.Equal(WakeCodes.TooSoon, Rates.Check(Docker, Ask("docker"), new WakeHistory(At(3, 30), 1), At(4, 10), Utc, 12).Code);
+        Assert.True(Rates.Check(Docker, Ask("docker"), new WakeHistory(At(3, 30), 1), At(3, 30, day: 15), Utc, 12).Allowed);
+    }
 }
