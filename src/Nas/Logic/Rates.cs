@@ -9,7 +9,8 @@ public sealed record WakeRule(string App, WakeKind Kind, int EveryMinutes, int H
 }
 
 /// <summary>One request for a lease. <paramref name="FromOwnUi"/> is the person's own button in the NAS app itself.</summary>
-public sealed record WakeAsk(string App, bool Confirmed, bool FromOwnUi, bool NasAwake, bool AutomaticsOn, bool CareWindowOpen);
+/// <paramref name="ByPerson"/>: a person pressed a button in the calling app for this lease (the door's confirmed with a person); an "auto" app is then not held to its hours, only to its least time and the daily cap.
+public sealed record WakeAsk(string App, bool Confirmed, bool FromOwnUi, bool NasAwake, bool AutomaticsOn, bool CareWindowOpen, bool ByPerson = false);
 
 /// <summary>What the history says: when this app last got a lease, and how many real wakes (the NAS was off) happened on the local day.</summary>
 public sealed record WakeHistory(DateTimeOffset? LastLeaseOfApp, int WakesToday);
@@ -37,7 +38,7 @@ public static class Rates
         if (rule.Kind == WakeKind.Ask && !ask.Confirmed) return new WakeVerdict(false, WakeCodes.NotConfirmed);
         if (rule.Kind == WakeKind.Own && !ask.CareWindowOpen) return new WakeVerdict(false, WakeCodes.OutsideCare);
         var local = TimeZoneInfo.ConvertTime(now, zone);
-        if (!rule.AllDay && !InHours(local.Hour * 60 + local.Minute, rule.HoursFrom, rule.HoursTo)) return new WakeVerdict(false, WakeCodes.QuietHours);
+        if (!rule.AllDay && !(rule.Kind == WakeKind.Auto && ask.ByPerson) && !InHours(local.Hour * 60 + local.Minute, rule.HoursFrom, rule.HoursTo)) return new WakeVerdict(false, WakeCodes.QuietHours);
         if (rule.EveryMinutes > 0 && history.LastLeaseOfApp is { } last && now < last.AddMinutes(rule.EveryMinutes))
             return new WakeVerdict(false, WakeCodes.TooSoon, (int)Math.Ceiling((last.AddMinutes(rule.EveryMinutes) - now).TotalSeconds));
         // a lease on a NAS that is awake wakes nothing: the pause switch and the daily cap only count for a real wake

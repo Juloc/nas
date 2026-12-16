@@ -6,7 +6,7 @@ using Npgsql;
 namespace Nas.Wake;
 
 /// <summary>A request for a lease. The app and its connection are what the door made of the key (never what the caller wrote); <see cref="Person"/> and <see cref="Reason"/> are only for the history.</summary>
-public sealed record LeaseRequest(string App, Guid? Owner, string Person, string Reason, int? Minutes, bool Confirmed);
+public sealed record LeaseRequest(string App, Guid? Owner, string Person, string Reason, int? Minutes, bool Confirmed, bool ByPerson = false);
 
 /// <summary>What a request for a lease answers: the lease, whether the NAS is up or waking, the seconds until it is ready, and until when the lease holds.</summary>
 public sealed record LeaseAnswer(Guid LeaseId, string State, int ReadyInSeconds, DateTimeOffset Until);
@@ -54,7 +54,7 @@ public sealed class LeaseDesk(NpgsqlDataSource db, NasAdapters adapters, IWaker 
         var waking = cfg.WakeSentAt is { } sent && now - sent < NasCycle.WakeGiveUp;
         var up = false;
         if (rule is not null && cfg.Address.Length > 0 && !waking) up = (await adapters.Create(ProbeOnly(cfg)).ProbeAsync(ct)).Reachable;       // only a TCP connect to the two ports, never a login
-        var verdict = Rates.Check(rule?.Wake, new WakeAsk(r.App, r.Confirmed, false, up || waking, cfg.Automatics, open.CareOpen), history, now, tz, cfg.DailyWakeCap);
+        var verdict = Rates.Check(rule?.Wake, new WakeAsk(r.App, r.Confirmed, false, up || waking, cfg.Automatics, open.CareOpen, r.ByPerson), history, now, tz, cfg.DailyWakeCap);
         if (!verdict.Allowed) return await RefuseAsync(r.App, r.Person, "", r.Reason, Refusal(verdict), now, ct);
         if (cfg.Address.Length == 0) return await RefuseAsync(r.App, r.Person, "", r.Reason, Error.Conflict(NasErrors.NotConfigured, "The NAS has no address yet."), now, ct);
         if (live >= MaxLive) return await RefuseAsync(r.App, r.Person, "", r.Reason, new Error(ErrorKind.TooMany, "too_many_leases", "Too many leases are open for this app. Renew one instead.", RetryAfter: 60), now, ct);
