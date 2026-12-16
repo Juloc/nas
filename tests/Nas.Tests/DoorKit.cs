@@ -37,6 +37,20 @@ internal sealed class FakeWaker : IWaker
     }
 }
 
+/// <summary>A host key reader that answers what the test says and records what it was asked; it never touches a network.</summary>
+internal sealed class FakeHostKeyReader : IHostKeyReader
+{
+    public static readonly HostKey Key = new("ssh-ed25519", "SHA256:" + new string('A', 43));
+    public List<(string Address, int Port)> Asked { get; } = [];
+    public Error? Fail { get; set; }
+
+    public Task<Result<HostKey>> ReadAsync(string address, int port, CancellationToken ct)
+    {
+        lock (Asked) Asked.Add((address, port));
+        return Task.FromResult(Fail is { } e ? (Result<HostKey>)e : Key);
+    }
+}
+
 /// <summary>A logger that keeps every line it is given, so a test can say what was never written to a log.</summary>
 internal sealed class CaptureLogs : ILoggerProvider
 {
@@ -69,6 +83,8 @@ internal sealed class DoorKit : IAsyncDisposable
     public ManualTime Clock { get; } = new(T0);
     public SwitchTcp Tcp { get; } = new();
     public FakeWaker Waker { get; } = new();
+    public FakeDsm Dsm { get; } = new();          // one fake NAS for the whole test, so it can say what was asked of it
+    public FakeHostKeyReader HostKeys { get; } = new();
     public CaptureLogs Logs { get; } = new();
     public NpgsqlDataSource Db => Kit.App.Services.GetRequiredService<NpgsqlDataSource>();
 
@@ -78,13 +94,22 @@ internal sealed class DoorKit : IAsyncDisposable
         kit.Kit = await AppKit.StartAsync(background: false, configure: b =>
         {
             b.Services.AddSingleton<TimeProvider>(kit.Clock);
-            b.Services.AddSingleton(new NasAdapters(_ => new FakeDsm(), kit.Tcp));
+            b.Services.AddSingleton(new NasAdapters(_ => kit.Dsm, kit.Tcp));
+            b.Services.AddSingleton<IHostKeyReader>(kit.HostKeys);
             if (useFakeWaker) b.Services.AddSingleton<IWaker>(kit.Waker);
             b.Logging.AddProvider(kit.Logs);
             more?.Invoke(b);
         });
         await kit.SqlAsync($"update nas set address = '192.0.2.20', automatics = true, julos_host = '{HostId}', julos_person = '{HostId[..^1]}2', wol_target = 'nas', mac = '00:11:32:aa:bb:cc'");
         return kit;
+    }
+
+    /// <summary>The NAS as the backup target needs it: the DSM account saved (sealed, as the app saves it), two shares, and the NAS up.</summary>
+    public async Task SetUpBackupAsync(bool up = true)
+    {
+        var sealedPassword = Kit.App.Services.GetRequiredService<NasStore>().SealPassword(FakeDsm.Password);
+        await SqlAsync("update nas set account_name = 'nas-app', password_sealed = $1, shares = '{media,paperless}'", sealedPassword);
+        Tcp.Up = up;
     }
 
     public async Task<int> SqlAsync(string sql, params object[] args)

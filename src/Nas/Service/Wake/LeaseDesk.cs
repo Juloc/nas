@@ -152,5 +152,5 @@ public sealed class LeaseDesk(NpgsqlDataSource db, NasAdapters adapters, IWaker 
     };
 
     // a probe asks only the two ports; it needs the address and the port, not the account
-    private static NasConnection ProbeOnly(NasConfig cfg) => new(cfg.Address, cfg.DsmPort, cfg.DsmHttps, cfg.TrustOwnCert, "", new NasSecret(""));
+    internal static NasConnection ProbeOnly(NasConfig cfg) => new(cfg.Address, cfg.DsmPort, cfg.DsmHttps, cfg.TrustOwnCert, "", new NasSecret(""));
 }

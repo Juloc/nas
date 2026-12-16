@@ -6,6 +6,7 @@ using Base.Ui;
 using Base.Web;
 using Base.Web.Settings;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Nas.Backup;
 using Nas.Wake;
 
 namespace Nas;
@@ -44,7 +45,7 @@ public static class NasHost
         // other apps connect to this one (CONTRACT-03): Files, Paper and Jularr ask for the status and for leases, the hub's AI for the tool door; the door checks the key and its scope (SEC-07)
         Connect = new ConnectOptions
         {
-            Scopes = [new(NasDoor.StatusScope, "connect.scope.nas_status"), new(NasDoor.WakeScope, "connect.scope.nas_wake"), ConnectScope.Tools],
+            Scopes = [new(NasDoor.StatusScope, "connect.scope.nas_status"), new(NasDoor.WakeScope, "connect.scope.nas_wake"), new(NasDoor.BackupScope, "connect.scope.nas_backup"), ConnectScope.Tools],
         },
         Doors = [NasDoor.Door],
         // this app asks the hub for the right to send requests to the host agent (the waker, PLAN 5)
@@ -70,6 +71,8 @@ public static class NasHost
         builder.Services.AddSingleton(sp => new NasCycle(sp.GetRequiredService<ICycleStore>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default));
         builder.Services.AddSingleton<WakeSignal>();
         builder.Services.AddSingleton(sp => new LeaseDesk(sp.GetRequiredService<Npgsql.NpgsqlDataSource>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<IWaker>(), sp.GetRequiredService<WakeSignal>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default));
+        builder.Services.TryAddSingleton<IHostKeyReader, SshNetHostKeyReader>();          // reads the NAS's SSH host key for the backup target (decision 27); a test registers a fake before
+        builder.Services.AddSingleton<BackupDesk>();
         builder.Services.AddHostedService<NasLoop>();
         builder.AddBase(definition);
         var app = builder.Build();
