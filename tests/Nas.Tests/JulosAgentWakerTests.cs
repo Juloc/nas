@@ -53,6 +53,7 @@ public class JulosAgentWakerTests
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "", NasErrors.HubDenied)]
     [InlineData(HttpStatusCode.NotFound, "{\"error\":{\"code\":\"not_found\"}}", NasErrors.HostNotFound)]
+    [InlineData(HttpStatusCode.NotFound, "{\"error\":{\"code\":\"unknown_person\"}}", NasErrors.UnknownPerson)]
     [InlineData(HttpStatusCode.Conflict, "{\"error\":{\"code\":\"agent_offline\"}}", NasErrors.AgentOffline)]
     [InlineData(HttpStatusCode.Conflict, "{\"error\":{\"code\":\"no_agent\"}}", NasErrors.NoAgent)]
     [InlineData(HttpStatusCode.Conflict, "not json at all", NasErrors.AgentOffline)]

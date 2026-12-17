@@ -49,7 +49,7 @@ POST https://nas-app.example.com/api/nas/v1/leases
 403 {"code":"not_confirmed"}   (also wake_not_allowed, quiet_hours, outside_care)
 409 {"code":"paused"}          the owner turned the automatics off
 429 {"code":"too_soon","retryAfter":1800}   (also daily_cap: 12 real wakes a day)
-503 {"code":"nas.agent_offline"}   the waker could not send (nas.no_waker, nas.agent_timeout, nas.hub_unreachable, ...): no lease was made; tell the person and offer to try again
+503 {"code":"nas.agent_offline"}   the waker could not send (nas.no_waker, nas.host_not_found, nas.unknown_person, nas.agent_timeout, nas.hub_unreachable, ...; the code is at the top of the body, "code"): no lease was made; tell the person and offer to try again
 ```
 
 Keep the NAS awake while the person works: `POST /api/nas/v1/leases/{id}/renew` (optional `{"minutes":30}`) every 5 minutes, answer `200 {"leaseId","until"}`; it never runs past the rule's longest time, and `404 lease_not_found` means it ended (ask anew, which is a wake again). End it when done: `DELETE /api/nas/v1/leases/{id}` answers `204`. A lease belongs to the app connection that made it: another app gets `404` for it. A lease that is not renewed ends by itself.
