@@ -126,7 +126,7 @@ public sealed class JulosAgentWaker(IHubLinkSource links, JulosHttp http) : IWak
         return status switch
         {
             401 => NasErrors.HubDenied,
-            404 => NasErrors.HostNotFound,
+            404 => word == "unknown_person" ? NasErrors.UnknownPerson : NasErrors.HostNotFound,          // the hub tells the two apart: no such machine of this person, or no such person here
             409 => word == "no_agent" ? NasErrors.NoAgent : NasErrors.AgentOffline,
             429 => NasErrors.HubBusy,
             502 => NasErrors.AgentBadAnswer,
