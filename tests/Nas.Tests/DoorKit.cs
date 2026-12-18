@@ -35,6 +35,14 @@ internal sealed class FakeWaker : IWaker
         lock (Sent) Sent.Add(target);
         return Task.FromResult(Fail is { } e ? (Result<None>)e : new None());
     }
+
+    public List<(WakeTarget Target, string Mac, string Broadcast)> Targets { get; } = [];
+
+    public Task<Result<string>> SetTargetAsync(WakeTarget target, string mac, string broadcast, CancellationToken ct)
+    {
+        lock (Targets) Targets.Add((target, mac, broadcast));
+        return Task.FromResult(Fail is { } e ? (Result<string>)e : "set");
+    }
 }
 
 /// <summary>A host key reader that answers what the test says and records what it was asked; it never touches a network.</summary>

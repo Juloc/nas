@@ -129,4 +129,46 @@ public class JulosAgentWakerTests
     {
         Assert.DoesNotContain(Key, new HubLink("https://hub.example.com", Key, ["agent"]).ToString());
     }
+
+    [Fact]
+    public async Task Setting_the_target_puts_the_mac_and_broadcast_on_the_agent_and_a_saved_answer_is_set()
+    {
+        var hub = Answer(HttpStatusCode.OK, "{\"status\":200,\"body\":{\"saved\":true,\"target\":\"nas\",\"mac\":\"aa:bb:cc:dd:ee:ff\"}}");
+        var r = await Make(hub).SetTargetAsync(Target, "aa:bb:cc:dd:ee:ff", "192.0.2.255", default);
+        Assert.Equal("set", r.Value);
+        var asked = Assert.Single(hub.Requests);
+        Assert.Equal($"https://hub.example.com/api/agent/v1/hosts/{Host}/request", asked.Url);
+        Assert.Equal("Bearer " + Key, asked.Authorization);
+        Assert.Equal(Person, asked.Person);
+        Assert.Equal("{\"method\":\"PUT\",\"path\":\"/v1/host/wol/targets/nas\",\"body\":{\"mac\":\"aa:bb:cc:dd:ee:ff\",\"broadcast\":\"192.0.2.255\"},\"timeout\":10}", asked.Body);
+    }
+
+    [Fact]
+    public async Task Without_a_broadcast_only_the_mac_is_sent_and_without_the_waker_nothing_is_sent()
+    {
+        var hub = Answer(HttpStatusCode.OK, "{\"status\":200,\"body\":{\"saved\":true}}");
+        Assert.True((await Make(hub).SetTargetAsync(Target, "aa:bb:cc:dd:ee:ff", "", default)).Ok);
+        Assert.Equal("{\"method\":\"PUT\",\"path\":\"/v1/host/wol/targets/nas\",\"body\":{\"mac\":\"aa:bb:cc:dd:ee:ff\"},\"timeout\":10}", Assert.Single(hub.Requests).Body);
+        Assert.Equal(NasErrors.NoWaker, (await Make(hub).SetTargetAsync(Target with { HostId = "" }, "aa:bb:cc:dd:ee:ff", "", default)).Error!.Code);
+        Assert.Equal(NasErrors.NoAgentRight, (await Make(hub, new HubLink("https://hub.example.com", Key, ["signin"])).SetTargetAsync(Target, "aa:bb:cc:dd:ee:ff", "", default)).Error!.Code);
+        Assert.Single(hub.Requests);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "{\"status\":409,\"body\":{\"error\":\"fixed_target\"}}", "fixed")]
+    [InlineData(HttpStatusCode.OK, "{\"status\":409,\"body\":{\"error\":\"too_many_targets\"}}", NasErrors.WolTooMany)]
+    [InlineData(HttpStatusCode.OK, "{\"status\":400,\"body\":{\"error\":\"invalid_request\"}}", NasErrors.WolInvalid)]
+    [InlineData(HttpStatusCode.OK, "{\"status\":404,\"body\":{}}", NasErrors.AgentTooOld)]
+    [InlineData(HttpStatusCode.OK, "{\"status\":403,\"body\":{\"error\":\"not_permitted\"}}", NasErrors.WakerRefused)]
+    [InlineData(HttpStatusCode.OK, "{\"status\":200,\"body\":{\"saved\":false}}", NasErrors.WakerFailed)]
+    [InlineData(HttpStatusCode.OK, "{\"status\":409,\"body\":{\"error\":\"something_new\"}}", NasErrors.WakerFailed)]
+    [InlineData(HttpStatusCode.OK, "not json", NasErrors.UnknownAnswer)]
+    [InlineData(HttpStatusCode.NotFound, "{\"error\":{\"code\":\"unknown_person\"}}", NasErrors.UnknownPerson)]
+    [InlineData(HttpStatusCode.Conflict, "{\"error\":{\"code\":\"agent_offline\"}}", NasErrors.AgentOffline)]
+    public async Task Every_answer_to_setting_the_target_is_set_fixed_or_a_clear_code_and_never_text_of_the_other_side(HttpStatusCode status, string body, string expected)
+    {
+        var r = await Make(Answer(status, body.StartsWith('{') ? body[..^1] + ",\"leak\":\"" + Leak + "\"}" : body)).SetTargetAsync(Target, "aa:bb:cc:dd:ee:ff", "", default);
+        if (r.Ok) Assert.Equal(expected, r.Value);
+        else { Assert.Equal(expected, r.Error!.Code); Assert.DoesNotContain(Leak, r.Error.Message + r.Error.Code); }
+    }
 }

@@ -52,6 +52,8 @@ public static class NasErrors
         NoAgentRight = "nas.no_agent_right", HubDenied = "nas.hub_denied", HubUnreachable = "nas.hub_unreachable", HubBusy = "nas.hub_busy", HostNotFound = "nas.host_not_found", UnknownPerson = "nas.unknown_person",
         NoAgent = "nas.no_agent", AgentOffline = "nas.agent_offline", AgentBadAnswer = "nas.agent_bad_answer", AgentTimeout = "nas.agent_timeout",
         WakerRefused = "nas.waker_refused", WakerBusy = "nas.waker_busy", WakerFailed = "nas.waker_failed",
+        // the own Wake-on-LAN target on the agent (agent 0.14.2): a fifth target, a MAC or broadcast the agent refuses, an agent too old for it
+        WolTooMany = "nas.wol_too_many", WolInvalid = "nas.wol_invalid", AgentTooOld = "nas.agent_too_old",
         // the backup target (STATE 3b): the NAS is asleep (the caller takes a nas.wake lease first), the user or folder is the owner's own, no volume to put the folder on, the SSH host key could not be read
         Asleep = "nas.asleep", BackupNameTaken = "nas.backup_name_taken", BackupNoVolume = "nas.backup_no_volume", HostKeyFailed = "nas.host_key_failed";
 
@@ -65,6 +67,9 @@ public sealed record WakeTarget(string HostId, string Person, string Target);
 public interface IWaker
 {
     Task<Result<None>> WakeAsync(WakeTarget target, CancellationToken ct);
+
+    /// <summary>Makes the target known to the sender of the packet (its MAC and broadcast), so no line is written by hand: "set", or "fixed" when a hand line of that name already stands and wins.</summary>
+    Task<Result<string>> SetTargetAsync(WakeTarget target, string mac, string broadcast, CancellationToken ct);
 }
 
 /// <summary>
@@ -76,6 +81,8 @@ public sealed class NoWaker : IWaker
     public static Error Error => NasErrors.Of(NasErrors.NoWaker, "No waker is set up.");
 
     public Task<Result<None>> WakeAsync(WakeTarget target, CancellationToken ct) => Task.FromResult<Result<None>>(Error);
+
+    public Task<Result<string>> SetTargetAsync(WakeTarget target, string mac, string broadcast, CancellationToken ct) => Task.FromResult<Result<string>>(Error);
 }
 
 /// <summary>A TCP connect with a time limit, behind an interface so a test needs no network.</summary>

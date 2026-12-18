@@ -62,6 +62,44 @@ public sealed class JulosAgentWaker(IHubLinkSource links, JulosHttp http) : IWak
 
     public async Task<Result<None>> WakeAsync(WakeTarget target, CancellationToken ct)
     {
+        var sent = await AskAgentAsync(target, "POST", "/v1/host/wol", new { target = target.Target }, ct);
+        return sent.Ok ? Judge(sent.Value) : sent.Error!;
+    }
+
+    /// <summary>
+    /// Sets the Wake-on-LAN target of this app on the host agent (agent 0.14.2, JulOS docs/HOST-AGENT.md "Wake-on-LAN"): <c>PUT /v1/host/wol/targets/{name}</c> with the MAC and the broadcast, so nobody writes the line
+    /// <c>wol nas &lt;MAC&gt;</c> by hand. "set" when the agent saved it; "fixed" when the name stands in the agent's root-owned file (that line wins and stays, which is fine). Anything else is an error with a stable code.
+    /// </summary>
+    public async Task<Result<string>> SetTargetAsync(WakeTarget target, string mac, string broadcast, CancellationToken ct)
+    {
+        object body = broadcast.Length > 0 ? new { mac, broadcast } : new { mac };
+        var sent = await AskAgentAsync(target, "PUT", "/v1/host/wol/targets/" + target.Target, body, ct);
+        if (!sent.Ok) return sent.Error!;
+        try
+        {
+            using var doc = JsonDocument.Parse(sent.Value);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.Number || !status.TryGetInt32(out var code)) return Of(NasErrors.UnknownAnswer);
+            var inner = root.TryGetProperty("body", out var b) && b.ValueKind == JsonValueKind.Object ? b : default;
+            string? word = inner.ValueKind == JsonValueKind.Object && inner.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+            return code switch
+            {
+                200 when inner.ValueKind == JsonValueKind.Object && inner.TryGetProperty("saved", out var s) && s.ValueKind == JsonValueKind.True => "set",
+                409 when word == "fixed_target" => "fixed",
+                409 when word == "too_many_targets" => Of(NasErrors.WolTooMany),
+                400 => Of(NasErrors.WolInvalid),
+                403 => Of(NasErrors.WakerRefused),
+                404 or 405 => Of(NasErrors.AgentTooOld),          // an agent before 0.14.2 has no such path
+                429 => Of(NasErrors.WakerBusy),
+                _ => Of(NasErrors.WakerFailed),
+            };
+        }
+        catch (JsonException) { return Of(NasErrors.UnknownAnswer); }
+    }
+
+    /// <summary>One request to the host agent through the hub's agent door; the hub's answer text when it said 200 (the agent's own status and body are inside), else the error of the hub's table.</summary>
+    private async Task<Result<string>> AskAgentAsync(WakeTarget target, string method, string path, object body, CancellationToken ct)
+    {
         if (target.HostId.Length == 0 || target.Person.Length == 0 || target.Target.Length == 0) return NoWaker.Error;
         var link = await links.GetAsync(ct);
         if (link is null) return NoWaker.Error;
@@ -70,7 +108,7 @@ public sealed class JulosAgentWaker(IHubLinkSource links, JulosHttp http) : IWak
 
         using var request = new HttpRequestMessage(HttpMethod.Post, url)
         {
-            Content = new StringContent(JsonSerializer.Serialize(new { method = "POST", path = "/v1/host/wol", body = new { target = target.Target }, timeout = AgentSeconds }), Encoding.UTF8, "application/json"),
+            Content = new StringContent(JsonSerializer.Serialize(new { method, path, body, timeout = AgentSeconds }), Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", link.Key);
         request.Headers.TryAddWithoutValidation("X-JulOS-Person", target.Person);
@@ -78,7 +116,7 @@ public sealed class JulosAgentWaker(IHubLinkSource links, JulosHttp http) : IWak
         {
             using var response = await http.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             var text = await ReadAsync(response, ct);
-            return response.IsSuccessStatusCode ? Judge(text) : Of(CodeOf((int)response.StatusCode, text));
+            return response.IsSuccessStatusCode ? text : Of(CodeOf((int)response.StatusCode, text));
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or InvalidDataException && !ct.IsCancellationRequested) { return Of(NasErrors.HubUnreachable); }
     }
