@@ -5,9 +5,9 @@ using Base.Web.Settings;
 
 namespace Nas;
 
-/// <summary>The area "NAS": where the NAS is (address, MAC, broadcast, DSM port, shares). Only base's standard form parts; an administrator only.</summary>
+/// <summary>The area "NAS": where the NAS is (address, MAC, broadcast, DSM port, shares) and the waker; saving also sets the Wake-on-LAN target on the host agent. Only base's standard form parts; an administrator only.</summary>
 [Page(Address, BasePermissions.Settings, MaxBody = 4096)]
-public sealed class NasPlacePage(ReadNasSettings read, SaveNasPlace save) : Page
+public sealed class NasPlacePage(ReadNasSettings read, SaveNasPlace save, SetNasWolTarget setTarget) : Page
 {
     public const string Address = "/settings/nas";
 
@@ -24,7 +24,10 @@ public sealed class NasPlacePage(ReadNasSettings read, SaveNasPlace save) : Page
     {
         int? port = int.TryParse(form.Get("dsm_port"), out var p) ? p : null;
         var result = await c.Run(save, new NasPlaceInput(form.Get("address"), form.Get("mac"), form.Get("broadcast"), port, form.Get("dsm_https") == "1", form.Get("trust_own_cert") == "1", form.Get("shares"), form.Get("permanent_clients"), form.Get("julos_host"), form.Get("julos_person"), form.Get("wol_target")));
-        return result.Ok ? PageResult.Redirect(Address, "hint.nas_saved") : PageResult.From(result.Error!);
+        if (!result.Ok) return PageResult.From(result.Error!);
+        // the place is saved; now the host agent learns the Wake-on-LAN target, so no line is written on the server by hand. A refusal shows on the form, the values stay saved.
+        var target = await c.Run(setTarget, default);
+        return target.Ok ? PageResult.Redirect(Address, "hint.nas_saved") : PageResult.From(target.Error!);
     }
 
     public override void Define(PageBody page)
