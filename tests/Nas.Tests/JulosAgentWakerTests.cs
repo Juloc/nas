@@ -159,6 +159,7 @@ public class JulosAgentWakerTests
     [InlineData(HttpStatusCode.OK, "{\"status\":409,\"body\":{\"error\":\"too_many_targets\"}}", NasErrors.WolTooMany)]
     [InlineData(HttpStatusCode.OK, "{\"status\":400,\"body\":{\"error\":\"invalid_request\"}}", NasErrors.WolInvalid)]
     [InlineData(HttpStatusCode.OK, "{\"status\":404,\"body\":{}}", NasErrors.AgentTooOld)]
+    [InlineData(HttpStatusCode.OK, "{\"status\":400,\"body\":{\"error\":\"ungueltig\"}}", NasErrors.AgentTooOld)]
     [InlineData(HttpStatusCode.OK, "{\"status\":403,\"body\":{\"error\":\"not_permitted\"}}", NasErrors.WakerRefused)]
     [InlineData(HttpStatusCode.OK, "{\"status\":200,\"body\":{\"saved\":false}}", NasErrors.WakerFailed)]
     [InlineData(HttpStatusCode.OK, "{\"status\":409,\"body\":{\"error\":\"something_new\"}}", NasErrors.WakerFailed)]
