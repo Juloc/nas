@@ -87,9 +87,10 @@ public sealed class JulosAgentWaker(IHubLinkSource links, JulosHttp http) : IWak
                 200 when inner.ValueKind == JsonValueKind.Object && inner.TryGetProperty("saved", out var s) && s.ValueKind == JsonValueKind.True => "set",
                 409 when word == "fixed_target" => "fixed",
                 409 when word == "too_many_targets" => Of(NasErrors.WolTooMany),
+                400 when word == "ungueltig" => Of(NasErrors.AgentTooOld),          // an agent before 0.14.2 (and the first 0.14.2 build) lets no PUT through its link and answers this word
                 400 => Of(NasErrors.WolInvalid),
                 403 => Of(NasErrors.WakerRefused),
-                404 or 405 => Of(NasErrors.AgentTooOld),          // an agent before 0.14.2 has no such path
+                404 or 405 => Of(NasErrors.AgentTooOld),          // no such path
                 429 => Of(NasErrors.WakerBusy),
                 _ => Of(NasErrors.WakerFailed),
             };
