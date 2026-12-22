@@ -1,0 +1,95 @@
+using Base.Core;
+using Base.Service;
+using Nas.Plan;
+
+namespace Nas;
+
+// The write tools of the NAS for the AI (plan "MCP", TOOL-01, TOOL-03). Each one is a thin service under the tool's own name (the name of a tool is its class name in snake case) that runs the very same code as the settings form:
+// the tools below that take the form's input are subclasses of the form's service (same check, same write, same history line); the ones whose form input is a bare value take a named argument and hand it to the form's service.
+// No tool names an Undo: base's contract wants one Guid that undoes the call alone, and none of these has one (the old values are not kept; the history says what changed). Never a tool: SaveNasAccess (the DSM password, C-07) and
+// making, renewing or removing the backup target (a password answered once). The history line of each carries the person's name, as for the form.
+
+/// <summary>Creates (no <c>id</c>) or changes (with the <c>id</c> of <c>nas_read_plan</c>) one weekly awake window. Routine.</summary>
+[Tool]
+public sealed class NasSaveWindow(TimeProvider clock) : SaveNasWindow(clock)
+{
+}
+
+/// <summary>Deletes one weekly window; the NAS then sleeps in those hours. Dangerous: it always asks the owner.</summary>
+[Tool]
+public sealed class NasDeleteWindow(TimeProvider clock) : DeleteNasWindow(clock)
+{
+}
+
+/// <summary>Sets the hours of the nightly care window. Routine.</summary>
+[Tool]
+public sealed class NasSaveCare(TimeProvider clock) : SaveNasCare(clock)
+{
+}
+
+/// <summary>Changes one app's rule (who may wake the NAS and how often). It hands out a right, so it is Dangerous and always asks the owner.</summary>
+[Tool]
+public sealed class NasSaveRule(TimeProvider clock) : SaveNasRule(clock)
+{
+    public override ServiceInfo Info => base.Info with { Danger = Danger.Dangerous };
+}
+
+/// <summary>Ends any live lease so the NAS may sleep. Routine.</summary>
+[Tool]
+public sealed class NasEndLease(TimeProvider clock) : EndNasLeaseFromSettings(clock)
+{
+}
+
+/// <summary>Checks the stored DSM account against the NAS. Routine; the answer holds no password.</summary>
+[Tool]
+public sealed class NasCheckConnection(Npgsql.NpgsqlDataSource db, NasStore store, NasAdapters adapters, TimeProvider clock) : CheckNasConnection(db, store, adapters, clock)
+{
+}
+
+/// <summary>Changes where the NAS is (address, shares, wake target). Where traffic goes: Dangerous, it always asks the owner. The account and its password are not part of it.</summary>
+[Tool]
+public sealed class NasSavePlace(TimeProvider clock) : SaveNasPlace(clock)
+{
+    public override ServiceInfo Info => base.Info with { Danger = Danger.Dangerous };
+}
+
+/// <summary>Sends the wake target to the JulOS agent again. Routine.</summary>
+[Tool]
+public sealed class NasSetWolTarget(Npgsql.NpgsqlDataSource db, IWaker waker, TimeProvider clock) : SetNasWolTarget(db, waker, clock)
+{
+}
+
+public sealed record NasStayAwakeInput(string? Until = null);
+
+/// <summary>Keeps the NAS awake until a time today ("HH:mm"), or takes that choice back when <c>until</c> is left out. Routine.</summary>
+[Tool]
+public sealed class NasStayAwake(StayNasAwake inner) : Service<NasStayAwakeInput, None>
+{
+    public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin);
+
+    protected override Error? Validate(NasStayAwakeInput i) => inner.Verify(i.Until);
+
+    protected override ValueTask<Result<None>> Run(Call<NasStayAwakeInput> c) => inner.Apply(new Call<string?>(c.In.Until, c.Caller, c.Tx, c.Ct, c.Client));
+}
+
+public sealed record NasSkipEveningInput(bool Skip);
+
+/// <summary>Skips tonight's awake window (<c>skip</c> true), or takes the skip back (false). Routine.</summary>
+[Tool]
+public sealed class NasSkipEvening(SkipNasEvening inner) : Service<NasSkipEveningInput, None>
+{
+    public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin);
+
+    protected override ValueTask<Result<None>> Run(Call<NasSkipEveningInput> c) => inner.Apply(new Call<bool>(c.In.Skip, c.Caller, c.Tx, c.Ct, c.Client));
+}
+
+public sealed record NasAutomaticsInput(bool On);
+
+/// <summary>Turns the app's sleep and wake control on or off; off leaves the NAS as it is. Dangerous: it always asks the owner.</summary>
+[Tool]
+public sealed class NasSetAutomatics(SetNasAutomatics inner) : Service<NasAutomaticsInput, None>
+{
+    public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin) { Danger = Danger.Dangerous };
+
+    protected override ValueTask<Result<None>> Run(Call<NasAutomaticsInput> c) => inner.Apply(new Call<bool>(c.In.On, c.Caller, c.Tx, c.Ct, c.Client));
+}

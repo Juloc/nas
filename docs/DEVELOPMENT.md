@@ -54,7 +54,17 @@ POST https://nas-app.example.com/api/nas/v1/leases
 
 Keep the NAS awake while the person works: `POST /api/nas/v1/leases/{id}/renew` (optional `{"minutes":30}`) every 5 minutes, answer `200 {"leaseId","until"}`; it never runs past the rule's longest time, and `404 lease_not_found` means it ended (ask anew, which is a wake again). End it when done: `DELETE /api/nas/v1/leases/{id}` answers `204`. A lease belongs to the app connection that made it: another app gets `404` for it. A lease that is not renewed ends by itself.
 
-**The AI** has two ways: through the hub (the `ai` app connects here with the scope `tools`, and the tool door `POST /api/mcp/v1` shows `nas_status`, `nas_wake` and `nas_release`), or with a person's access token. A tool call counts as the app `ai`: kind auto, once in 60 minutes, 07:00 to 23:00, a lease of 10 minutes. `nas_wake` asks first until the owner frees it on `/settings/ai-tools`; its undo is `nas_release`.
+**The AI** has two ways: through the hub (the `ai` app connects here with the scope `tools`, and the tool door `POST /api/mcp/v1` shows the tools below), or with a person's access token. A tool call counts as the app `ai`: kind auto, once in 60 minutes, 07:00 to 23:00, a lease of 10 minutes. `nas_wake` asks first until the owner frees it on `/settings/ai-tools`; its undo is `nas_release`.
+
+**The AI tools** (decision 32): every action a person can do in the app is a tool, except the DSM password (`SaveNasAccess`) and making, renewing or removing the backup target. Each tool is a thin `[Tool]` class under the tool's name (class name in snake case) that runs the form's own code, so a rule is kept in one place; the original service stays `[NoTool]`. All need the settings permission (the owner). Texts: `Texts/tools.en.txt` (for a model), `aitool.<tool>.title|text` in both languages (the page "AI tools"). No tool names an undo: base's contract wants one Guid that undoes a call, and none of these has one.
+
+| Tool | Kind | Danger |
+|---|---|---|
+| `nas_status`, `nas_read_history`, `nas_read_plan`, `nas_read_access`, `nas_read_settings`, `nas_read_backup_target` | read | none |
+| `nas_wake`, `nas_release`, `nas_save_window`, `nas_save_care`, `nas_stay_awake`, `nas_skip_evening`, `nas_end_lease`, `nas_check_connection`, `nas_set_wol_target` | write or execute | routine |
+| `nas_delete_window`, `nas_save_rule`, `nas_set_automatics`, `nas_save_place` | write | dangerous (always asks the owner) |
+
+No answer holds a password: the settings tell only `hasPassword`, the backup target read has no password field. `ToolLabelTests` keeps the table, the answer types and the two never-tools checked.
 
 **A nightly job without a person** (the docker app's machine backup): its rule `docker` is kind `auto`, so no person confirms. It may ask between 03:00 and 05:00 (the NAS's time zone), at most once in 2 hours (counted from its last real wake without a person's click; a lease on an awake NAS wakes nothing and does not count), for a lease of 120 minutes that renews up to 360; a real wake counts in the daily cap. The owner changes these on the page "Zugriffe". Body: `{"reason":"Nachtsicherung","minutes":120}` (`confirmed` and `person` are left out). Answers as above: `202`/`200` with the lease, `403 quiet_hours` outside the hours, `429 too_soon` (within 2 hours of its last real wake), `429 daily_cap`, `409 paused`, `503` when the waker cannot send. Then poll `/status` until `awake` (every 10 seconds, at most 10 minutes), renew every 5 minutes while writing, `DELETE` the lease when done or failed. When the SFTP sign-in is refused, one `POST /backup-target` (a new password) and one more try are fine; if that fails too, end the job and report it, never loop.
 
