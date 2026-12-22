@@ -16,7 +16,7 @@ public sealed record NasWolTargetAnswer(string Outcome);
 /// </summary>
 // Execute: the call goes to another machine and must not hold a transaction or the request's connection (SVC-01); it opens its own for the two short statements, like CheckNasConnection.
 [NoTool("the target is set with the form of the area NAS")]
-public sealed class SetNasWolTarget(NpgsqlDataSource db, IWaker waker, TimeProvider clock) : Service<None, NasWolTargetAnswer>
+public class SetNasWolTarget(NpgsqlDataSource db, IWaker waker, TimeProvider clock) : Service<None, NasWolTargetAnswer>
 {
     public override ServiceInfo Info => new(Op.Execute, BasePermissions.Settings, Area.Admin);
 

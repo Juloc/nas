@@ -17,10 +17,13 @@ public sealed class ReadNasPlan(TimeProvider clock, Zones zones) : Service<None,
 {
     public override ServiceInfo Info => new(Op.Read, BasePermissions.Settings, Area.Admin);
 
-    protected override async ValueTask<Result<PlanView>> Run(Call<None> c)
+    protected override async ValueTask<Result<PlanView>> Run(Call<None> c) => await BuildAsync(c.Sql, clock, zones, c.Ct);
+
+    /// <summary>The plan as the page and the tool <c>nas_read_plan</c> show it: one place, so neither copies the other.</summary>
+    internal static async Task<PlanView> BuildAsync(SqlScope sql, TimeProvider clock, Zones zones, CancellationToken ct)
     {
-        var cfg = await NasStore.ReadConfigAsync(c.Sql, c.Ct);
-        var rows = await NasStore.ReadWindowsAsync(c.Sql, c.Ct);
+        var cfg = await NasStore.ReadConfigAsync(sql, ct);
+        var rows = await NasStore.ReadWindowsAsync(sql, ct);
         var now = clock.GetUtcNow();
         var zone = zones.Default;
         return new PlanView(rows, new CareWindow(cfg.CareFrom, cfg.CareTo), cfg.SkipDate, cfg.StayUntil, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime), now, zone);
@@ -41,7 +44,7 @@ public sealed record WindowInput(Guid? Id, string? Label, IReadOnlyList<string>?
 
 /// <summary>Adds or changes one weekly window: label 1 to 40 characters, at least one day, start different from end, at most 12 windows. The history gets one line.</summary>
 [NoTool("the plan is changed at the settings form")]
-public sealed class SaveNasWindow(TimeProvider clock) : Service<WindowInput, None>
+public class SaveNasWindow(TimeProvider clock) : Service<WindowInput, None>
 {
     public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin);
 
@@ -66,7 +69,7 @@ public sealed class SaveNasWindow(TimeProvider clock) : Service<WindowInput, Non
 
 /// <summary>Deletes one weekly window.</summary>
 [NoTool("the plan is changed at the settings form")]
-public sealed class DeleteNasWindow(TimeProvider clock) : Service<Guid, None>
+public class DeleteNasWindow(TimeProvider clock) : Service<Guid, None>
 {
     public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin) { Danger = Danger.Dangerous };
 
@@ -82,7 +85,7 @@ public sealed record CareInput(string? From, string? To);
 
 /// <summary>Saves the nightly care window.</summary>
 [NoTool("the plan is changed at the settings form")]
-public sealed class SaveNasCare(TimeProvider clock) : Service<CareInput, None>
+public class SaveNasCare(TimeProvider clock) : Service<CareInput, None>
 {
     public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin);
 
@@ -100,6 +103,10 @@ public sealed class SaveNasCare(TimeProvider clock) : Service<CareInput, None>
 [NoTool("the quick buttons are for the person at the settings page")]
 public sealed class StayNasAwake(TimeProvider clock, Zones zones) : Service<string?, None>
 {
+    // The tool <c>nas_stay_awake</c> takes a named argument and calls the same check and the same write.
+    internal Error? Verify(string? until) => Validate(until);
+    internal ValueTask<Result<None>> Apply(Call<string?> c) => Run(c);
+
     public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin);
 
     protected override Error? Validate(string? i)
@@ -128,6 +135,8 @@ public sealed class StayNasAwake(TimeProvider clock, Zones zones) : Service<stri
 [NoTool("the quick buttons are for the person at the settings page")]
 public sealed class SkipNasEvening(TimeProvider clock, Zones zones) : Service<bool, None>
 {
+    internal ValueTask<Result<None>> Apply(Call<bool> c) => Run(c);   // the tool <c>nas_skip_evening</c> names its argument and calls this
+
     public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin);
 
     protected override async ValueTask<Result<None>> Run(Call<bool> c)

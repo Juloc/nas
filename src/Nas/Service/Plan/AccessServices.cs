@@ -30,7 +30,7 @@ public sealed record RuleInput(string? App, bool IsNew, string? Kind, int? Every
 
 /// <summary>Saves the rule of one app, or adds the rule of a new app (kebab-case name, 1 to 31 characters).</summary>
 [NoTool("the rules are changed at the settings form")]
-public sealed class SaveNasRule(TimeProvider clock) : Service<RuleInput, None>
+public class SaveNasRule(TimeProvider clock) : Service<RuleInput, None>
 {
     public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin);
 
@@ -50,7 +50,7 @@ public sealed class SaveNasRule(TimeProvider clock) : Service<RuleInput, None>
 
 /// <summary>Ends a live lease from the settings: the lease is marked released, the history says who ended it.</summary>
 [NoTool("a lease is ended by the person at the settings page")]
-public sealed class EndNasLeaseFromSettings(TimeProvider clock) : Service<Guid, None>
+public class EndNasLeaseFromSettings(TimeProvider clock) : Service<Guid, None>
 {
     public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin);
 

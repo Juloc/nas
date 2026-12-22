@@ -9,7 +9,7 @@ public sealed record NasPlaceInput(string? Address, string? Mac, string? Broadca
 
 /// <summary>Saves where the NAS is (the area "NAS"): address, MAC, broadcast, DSM port, the shares and the waker (JulOS host, person, Wake-on-LAN target). The history gets one line without the values.</summary>
 [NoTool("the place of the NAS is changed at the form")]
-public sealed class SaveNasPlace(TimeProvider clock) : Service<NasPlaceInput, None>
+public class SaveNasPlace(TimeProvider clock) : Service<NasPlaceInput, None>
 {
     public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin);
 

@@ -11,6 +11,8 @@ namespace Nas;
 [NoTool("the automatics of the NAS are turned on by the owner at the form")]
 public sealed class SetNasAutomatics(TimeProvider clock) : Service<bool, None>
 {
+    internal ValueTask<Result<None>> Apply(Call<bool> c) => Run(c);   // the tool <c>nas_set_automatics</c> names its argument and calls this
+
     public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin);
 
     protected override async ValueTask<Result<None>> Run(Call<bool> c)

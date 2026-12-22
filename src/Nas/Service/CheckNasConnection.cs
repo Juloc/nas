@@ -13,7 +13,7 @@ namespace Nas;
 /// </summary>
 // Execute: the call goes to another machine and must not hold a transaction or the request's connection (SVC-01); it opens its own for the two short statements, which PERF-02 lets an Execute service do.
 [NoTool("checking the account sends the password to the NAS; only the owner does that")]
-public sealed class CheckNasConnection(NpgsqlDataSource db, NasStore store, NasAdapters adapters, TimeProvider clock) : Service<None, None>
+public class CheckNasConnection(NpgsqlDataSource db, NasStore store, NasAdapters adapters, TimeProvider clock) : Service<None, None>
 {
     public override ServiceInfo Info => new(Op.Execute, BasePermissions.Settings, Area.Admin);
 
