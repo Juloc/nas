@@ -58,7 +58,7 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
         if (_plan.CanAdd) page.Action(new LinkButton(NasWindowEditPage.NewAddress, "nas.win.add", ButtonKind.Primary) { IconName = Ic.Plus });
         page.Add(new Card("nas.win.list", new Table<WindowRow>(_plan.Windows, Columns, "nas.win.empty")
         {
-            LabelKey = "nas.win.list",
+            LabelKey = "nas.win.list", ShowActionsOnPhone = true,
             Empty = new EmptyState(Ic.Clock, "nas.win.empty", "nas.win.empty_text", NasWindowEditPage.NewAddress, "nas.win.add"),
             Actions = static (ref Html h, WindowRow w) =>
             {

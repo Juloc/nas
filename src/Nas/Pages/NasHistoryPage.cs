@@ -40,24 +40,35 @@ public sealed class NasHistoryPage(ReadNasHistory read) : Page
     }
 
     /// <summary>
-    /// The detail in words where the app has a text for its code (<c>err.&lt;code&gt;</c>): a code alone ("nas.auth_failed"), a code and what the app said it was for ("quiet_hours:Nachtsicherung"), or what was
-    /// refused and its code ("backup:nas.unknown_answer@share.create#3301"; the step and DSM's number stay as they are behind the text). Anything else is shown as it was written.
+    /// The detail in words where the app has a text for its code: an error (<c>err.&lt;code&gt;</c>) alone ("nas.auth_failed") or with what the app said it was for ("quiet_hours:Nachtsicherung"), or what happened
+    /// (<c>nas.event.detail.&lt;code&gt;</c>), alone ("expired") or with more behind it ("new:&lt;the caller's reason&gt;", "up:34", "renew:lease_not_found", "backup:nas.unknown_answer@share.create#3301"; the step and DSM's number
+    /// stay as they are behind the text). A caller's own words ("new:") and anything unknown are shown as they were written.
     /// </summary>
     internal static void Reason(ref Html h, string detail)
     {
         if (detail.Length == 0) return;
-        if (h.Texts.TryGet("err." + detail, out _)) { h.T("err." + detail); return; }
+        if (Known(ref h, "err.", detail) || Known(ref h, Happened, detail)) return;
         var colon = detail.IndexOf(':');
-        if (colon > 0)
-        {
-            var head = detail[..colon];
-            var rest = detail[(colon + 1)..];
-            if (h.Texts.TryGet("err." + head, out _)) { h.T("err." + head); h.Text(" · " + rest); return; }
-            var end = rest.IndexOfAny(['@', '#', ' ']);
-            var code = end < 0 ? rest : rest[..end];
-            if (h.Texts.TryGet("err." + code, out _)) { h.T("err." + code); h.Text(" (" + head + (end < 0 ? "" : rest[end..]) + ")"); return; }
-        }
-        h.Text(detail);
+        var head = colon > 0 ? detail[..colon] : "";
+        var rest = detail[(colon + 1)..];
+        if (head == "up") { h.T(Happened + "up", ("n", rest)); return; }
+        if (head.Length > 0 && Known(ref h, "err.", head)) { h.Text(" · " + rest); return; }          // what the app said it was for
+        if (head.Length == 0 || !Known(ref h, Happened, head)) { h.Text(detail); return; }
+        h.Text(" · ");
+        var end = head == "new" ? -1 : rest.IndexOfAny(['@', '#', ' ']);
+        var code = end < 0 ? rest : rest[..end];
+        if (head == "new" || !(head == "sleep_recheck" ? Known(ref h, "nas.sleep.", code) : Known(ref h, "err.", code) || Known(ref h, Happened, code))) h.Text(rest);          // the caller's own words are never read as a code
+        else if (end >= 0) h.Text(" (" + rest[end..].Trim('@', ' ') + ")");
+    }
+
+    private const string Happened = "nas.event.detail.";
+
+    /// <summary>Writes the text of a code. False (and nothing written) when the app has none.</summary>
+    private static bool Known(ref Html h, string prefix, string code)
+    {
+        if (!h.Texts.TryGet(prefix + code, out _)) return false;
+        h.T(prefix + code);
+        return true;
     }
 
     public override async ValueTask Load(PageContext c)

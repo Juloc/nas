@@ -49,6 +49,10 @@ insert into events (at, kind, app, person, detail)
 select now() - g * interval '3 hours', (array['wake', 'sleep', 'lease', 'refused', 'read_failed'])[1 + g % 5], 'files', 'Ines', 'made-up row ' || g from generate_series(1, 60) g order by g desc;
 -- the newest lines as the app writes them, so the history shows a reason in words (a refusal with its step and DSM's number, a refusal with the app's reason, a check)
 insert into events (at, kind, app, person, detail) values
+  (now() - interval '55 minutes', 'wake', 'files', 'Ines', 'sent:person'),
+  (now() - interval '54 minutes', 'wake', 'files', 'Ines', 'up:34'),
+  (now() - interval '50 minutes', 'refused', '', '', 'sleep_recheck:open_connections'),
+  (now() - interval '45 minutes', 'settings', 'nas', 'Ines', 'window_deleted'),
   (now() - interval '40 minutes', 'check', 'nas', 'Ines', 'nas.auth_failed'),
   (now() - interval '30 minutes', 'refused', 'docker', '', 'quiet_hours:Nachtsicherung'),
   (now() - interval '20 minutes', 'lease', 'docker', 'Ines', 'new:Sicherungsziel einrichten'),

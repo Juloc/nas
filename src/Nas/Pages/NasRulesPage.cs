@@ -26,14 +26,14 @@ public sealed class NasRulesPage(ReadNasAccess read) : Page
         new("nas.rule.kind", static (ref Html h, RuleRow r) => h.T("nas.kind." + r.Kind)),
         new("nas.rule.every", static (ref Html h, RuleRow r) => { if (r.EveryMinutes == 0) h.T("nas.rule.no_limit"); else h.T("nas.rule.minutes", ("n", r.EveryMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture))); }),
         new("nas.rule.hours", static (ref Html h, RuleRow r) => { if (r.HoursFrom == r.HoursTo) h.T("nas.rule.all_day"); else h.Text(PlanPageParts.Span(r.HoursFrom, r.HoursTo)); }),
-        new("nas.rule.lease", static (ref Html h, RuleRow r) => h.T("nas.rule.lease_of", ("n", r.LeaseMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("max", r.LeaseMax.ToString(System.Globalization.CultureInfo.InvariantCulture)))),
+        new("nas.rule.lease", static (ref Html h, RuleRow r) => h.T("nas.rule.lease_of", ("n", r.LeaseMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("max", r.LeaseMax.ToString(System.Globalization.CultureInfo.InvariantCulture)))) { OwnLine = true },
     ];
 
     private static readonly Column<Lease>[] LeaseColumns =
     [
         new("nas.lease.app", static (ref Html h, Lease l) => h.Text(l.App)),
         new("nas.lease.person", static (ref Html h, Lease l) => h.Text(l.Person)),
-        new("nas.lease.reason", static (ref Html h, Lease l) => h.Text(l.Reason)),
+        new("nas.lease.reason", static (ref Html h, Lease l) => h.Text(l.Reason)) { OwnLine = true, PhoneOrder = 9 },
         new("nas.lease.until", static (ref Html h, Lease l) => h.Stamp(l.Until)),
     ];
 
@@ -58,13 +58,13 @@ public sealed class NasRulesPage(ReadNasAccess read) : Page
         page.Add(new Card("nas.awake", new Table<ConnectionFact>(_view.AwakeBy, AwakeColumns, "nas.awake.empty") { LabelKey = "nas.awake", Empty = new EmptyState(Ic.Check, "nas.awake.empty") }));
         page.Add(new Card("nas.rules", new Table<RuleRow>(_view.Rules, RuleColumns, "nas.rule.empty")
         {
-            LabelKey = "nas.rules",
+            LabelKey = "nas.rules", ShowActionsOnPhone = true,
             Empty = new EmptyState(Ic.Key, "nas.rule.empty", null, NewAddress, "nas.rule.add"),
             Actions = static (ref Html h, RuleRow r) => RowAction.Link(ref h, Address + "/", r.App, "", "common.edit", Ic.Edit),
         }));
         page.Add(new Card("nas.leases", new Table<Lease>(_view.Leases, LeaseColumns, "nas.lease.empty")
         {
-            LabelKey = "nas.leases",
+            LabelKey = "nas.leases", ShowActionsOnPhone = true,
             Empty = new EmptyState(Ic.Clock, "nas.lease.empty"),
             Actions = static (ref Html h, Lease l) => RowAction.Link(ref h, LeasesAddress + "/", l.Id, "/end", "nas.lease.end", Ic.X, RowKind.Danger),
         }));
@@ -135,13 +135,6 @@ public sealed class NasLeaseEndPage(ReadNasAccess read, EndNasLeaseFromSettings 
     private Lease? _lease;
 
     private static Guid IdOf(PageContext c) => c.RouteGuid("id") ?? Guid.Empty;
-
-    private static readonly Column<ConnectionFact>[] AwakeColumns =
-    [
-        new("nas.awake.client", static (ref Html h, ConnectionFact d) => h.Text(d.Client)),
-        new("nas.awake.type", static (ref Html h, ConnectionFact d) => h.Text(d.Type)),
-        new("nas.awake.file", static (ref Html h, ConnectionFact d) => h.T(d.Active switch { true => "nas.awake.open", false => "nas.awake.idle", null => "nas.awake.unknown" })),
-    ];
 
     public override async ValueTask Load(PageContext c)
     {
