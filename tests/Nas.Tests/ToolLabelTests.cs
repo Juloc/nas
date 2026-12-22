@@ -34,7 +34,7 @@ public class ToolLabelTests
         var info = InfoOf(type!);
         Assert.Equal(danger, info.Danger);
         Assert.Equal(danger == Danger.None, info.Op == Op.Read);
-        Assert.Equal(Area.Admin, info.Area);
+        Assert.Equal(tool is "nas_status" or "nas_wake" or "nas_release" ? Area.User : Area.Admin, info.Area);          // the first three are for everyone who may wake the NAS
         if (danger == Danger.Dangerous) Assert.Null(info.Undo);
     }
 
