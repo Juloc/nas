@@ -13,8 +13,11 @@ public sealed class ReadNasAccess(TimeProvider clock) : Service<None, AccessView
 {
     public override ServiceInfo Info => new(Op.Read, BasePermissions.Settings, Area.Admin);
 
-    protected override async ValueTask<Result<AccessView>> Run(Call<None> c) =>
-        new AccessView(await NasPlanStore.ReadRulesAsync(c.Sql, c.Ct), await NasPlanStore.ReadActiveLeasesAsync(c.Sql, clock.GetUtcNow(), c.Ct), (await NasStore.ReadConfigAsync(c.Sql, c.Ct)).AwakeBy ?? []);
+    protected override async ValueTask<Result<AccessView>> Run(Call<None> c)
+    {
+        var (rules, leases, awakeBy) = await NasPlanStore.ReadAccessAsync(c.Sql, clock.GetUtcNow(), c.Ct);
+        return new AccessView(rules, leases, awakeBy);
+    }
 }
 
 [NoTool("the rules are read at the settings page")]

@@ -19,9 +19,6 @@ public static class NasPlanStore
 
     private const string RuleColumns = "app, kind, wake_every_min, hours_from, hours_to, lease_minutes, lease_max";
 
-    public static async Task<List<RuleRow>> ReadRulesAsync(SqlScope sql, CancellationToken ct) =>
-        await sql.QueryAsync($"select {RuleColumns} from rules order by app", RuleOf, ct);
-
     public static async Task<RuleRow?> ReadRuleAsync(SqlTx tx, string app, CancellationToken ct) =>
         (await tx.QueryAsync($"select {RuleColumns} from rules where app = $1", RuleOf, ct, app)).FirstOrDefault();
 
@@ -33,11 +30,18 @@ public static class NasPlanStore
             "on conflict (app) do update set kind = $2, wake_every_min = $3, hours_from = $4, hours_to = $5, lease_minutes = $6, lease_max = $7", ct,
             r.App, r.Kind, r.EveryMinutes, r.HoursFrom, r.HoursTo, r.LeaseMinutes, r.LeaseMax);
 
-    /// <summary>The leases that are live now: not ended and not run out, the one that ends first at the top.</summary>
-    public static async Task<List<Lease>> ReadActiveLeasesAsync(SqlScope sql, DateTimeOffset now, CancellationToken ct) =>
-        await sql.QueryAsync("select id, app, person, reason, started_at, until, renewed_at, ended_at, end_reason from leases where ended_at is null and until > $1 order by until, id",
+    /// <summary>What the area "Zugriffe" shows, in one trip: every rule, the leases that are live now (not ended and not run out, the one that ends first at the top) and the devices that held the NAS awake at the last look.</summary>
+    public static async Task<(List<RuleRow> Rules, List<Lease> Leases, List<ConnectionFact> AwakeBy)> ReadAccessAsync(SqlScope sql, DateTimeOffset now, CancellationToken ct)
+    {
+        var batch = sql.Batch();
+        var rules = batch.Add($"select {RuleColumns} from rules order by app", RuleOf);
+        var leases = batch.Add("select id, app, person, reason, started_at, until, renewed_at, ended_at, end_reason from leases where ended_at is null and until > $1 order by until, id",
             static r => new Lease(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetFieldValue<DateTimeOffset>(4), r.GetFieldValue<DateTimeOffset>(5),
-                r.IsDBNull(6) ? null : r.GetFieldValue<DateTimeOffset>(6), r.IsDBNull(7) ? null : r.GetFieldValue<DateTimeOffset>(7), r.IsDBNull(8) ? null : r.GetString(8)), ct, now);
+                r.IsDBNull(6) ? null : r.GetFieldValue<DateTimeOffset>(6), r.IsDBNull(7) ? null : r.GetFieldValue<DateTimeOffset>(7), r.IsDBNull(8) ? null : r.GetString(8)), now);
+        var awake = batch.Add("select awake_by from nas where id = 1", static r => System.Text.Json.JsonSerializer.Deserialize<List<ConnectionFact>>(r.GetString(0)) ?? []);
+        await batch.RunAsync(ct);
+        return (rules.Items, leases.Items, awake.Items is [var devices, ..] ? devices : []);
+    }
 
     public static async Task<int> CountWindowsAsync(SqlTx tx, CancellationToken ct) =>
         (await tx.QueryAsync("select count(*)::int from windows", static r => r.GetInt32(0), ct))[0];

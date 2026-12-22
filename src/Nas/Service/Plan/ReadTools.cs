@@ -78,8 +78,7 @@ public sealed class NasReadAccess(TimeProvider clock) : Service<None, NasAccessA
 
     protected override async ValueTask<Result<NasAccessAnswer>> Run(Call<None> c)
     {
-        var rules = await NasPlanStore.ReadRulesAsync(c.Sql, c.Ct);
-        var leases = await NasPlanStore.ReadActiveLeasesAsync(c.Sql, clock.GetUtcNow(), c.Ct);
-        return new NasAccessAnswer(rules.Select(r => new NasRuleLine(r.App, r.Kind, r.EveryMinutes, NasInput.FormatTime(r.HoursFrom), NasInput.FormatTime(r.HoursTo), r.LeaseMinutes, r.LeaseMax)).ToList(), leases, (await NasStore.ReadConfigAsync(c.Sql, c.Ct)).AwakeBy ?? []);
+        var (rules, leases, awakeBy) = await NasPlanStore.ReadAccessAsync(c.Sql, clock.GetUtcNow(), c.Ct);
+        return new NasAccessAnswer(rules.Select(r => new NasRuleLine(r.App, r.Kind, r.EveryMinutes, NasInput.FormatTime(r.HoursFrom), NasInput.FormatTime(r.HoursTo), r.LeaseMinutes, r.LeaseMax)).ToList(), leases, awakeBy);
     }
 }
