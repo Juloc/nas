@@ -54,9 +54,9 @@ public sealed class NasStore(SecretBox box)
     public static ValueTask<int> SetAutomaticsAsync(SqlTx tx, bool on, CancellationToken ct) =>
         tx.ExecAsync("update nas set automatics = $1, updated_at = now() where id = 1", ct, on);
 
-    /// <summary>Remembers what the loop saw: since when the NAS has been up, when a reason to stay awake last held, the last probe and the last read error (a code).</summary>
-    public static ValueTask<int> SaveStateAsync(SqlTx tx, DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, CancellationToken ct) =>
-        tx.ExecAsync("update nas set awake_since = $1, last_active_at = $2, last_probe_at = $3, last_error = $4, last_reasons = $5 where id = 1", ct, awakeSince, lastActiveAt, probedAt, lastError, reasons);
+    /// <summary>Remembers what the loop saw: since when the NAS has been up, when a reason to stay awake last held, the last probe, the last read error (a code) and the devices that held it awake.</summary>
+    public static ValueTask<int> SaveStateAsync(SqlTx tx, DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, IReadOnlyList<ConnectionFact> awakeBy, CancellationToken ct) =>
+        tx.ExecAsync("update nas set awake_since = $1, last_active_at = $2, last_probe_at = $3, last_error = $4, last_reasons = $5, awake_by = $6::jsonb where id = 1", ct, awakeSince, lastActiveAt, probedAt, lastError, reasons, System.Text.Json.JsonSerializer.Serialize(awakeBy));
 
     /// <summary>The watched wake is over. After a wake that took <paramref name="observedSeconds"/> the average for "readyInSeconds" moves a quarter of the way there (10 s to 15 min).</summary>
     public static ValueTask<int> ClearWakeAsync(SqlTx tx, int? observedSeconds, CancellationToken ct) =>

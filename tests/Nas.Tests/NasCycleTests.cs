@@ -14,11 +14,12 @@ public class NasCycleTests
         public List<string> Ended { get; } = [];
         public NasFacts? SavedFacts;
         public (DateTimeOffset? AwakeSince, DateTimeOffset? LastActive, string? Error, string Reasons)? State;
+        public IReadOnlyList<ConnectionFact>? AwakeBy;
         public List<int?> WakesCleared { get; } = [];
 
         public Task<CycleSnapshot> LoadAsync(CancellationToken ct) => Task.FromResult(snapshot(Loads++));
         public Task SaveFactsAsync(DateTimeOffset at, NasFacts facts, CancellationToken ct) { SavedFacts = facts; return Task.CompletedTask; }
-        public Task SaveStateAsync(DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, CancellationToken ct) { State = (awakeSince, lastActiveAt, lastError, reasons); return Task.CompletedTask; }
+        public Task SaveStateAsync(DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, IReadOnlyList<ConnectionFact> awakeBy, CancellationToken ct) { State = (awakeSince, lastActiveAt, lastError, reasons); AwakeBy = awakeBy; return Task.CompletedTask; }
         public Task ClearWakeAsync(int? observedSeconds, CancellationToken ct) { WakesCleared.Add(observedSeconds); return Task.CompletedTask; }
         public Task EndLeaseAsync(Guid id, DateTimeOffset at, string reason, CancellationToken ct) { Ended.Add(reason); return Task.CompletedTask; }
         public Task AddEventAsync(DateTimeOffset at, string kind, string app, string person, string detail, CancellationToken ct) { Events.Add((kind, app, detail)); return Task.CompletedTask; }
@@ -115,6 +116,15 @@ public class NasCycleTests
         Assert.False(ShutDown(dsm));
         Assert.Contains(("wake", "", "seen_up"), store.Events);
         Assert.Equal(T0, store.State!.Value.AwakeSince);
+    }
+
+    [Fact]
+    public async Task The_device_that_keeps_it_awake_is_remembered()
+    {
+        var (cycle, store, dsm, _) = Make(_ => Snap());
+        dsm.Override = (api, _) => api == "SYNO.Core.CurrentConnection" ? FakeDsm.Ok("{\"items\":[{\"type\":\"CIFS\",\"from\":\"192.0.2.77\",\"open_files\":0},{\"type\":\"CIFS\",\"from\":\"192.0.2.77\",\"open_files\":2}],\"total\":2}") : null;
+        Assert.Equal(NasCycle.Stayed, (await cycle.RunOnceAsync(default)).Code);
+        Assert.Equal([new ConnectionFact("CIFS", "192.0.2.77", true)], store.AwakeBy!);
     }
 
     [Fact]

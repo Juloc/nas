@@ -37,6 +37,13 @@ public sealed class NasRulesPage(ReadNasAccess read) : Page
         new("nas.lease.until", static (ref Html h, Lease l) => h.Stamp(l.Until)),
     ];
 
+    private static readonly Column<ConnectionFact>[] AwakeColumns =
+    [
+        new("nas.awake.client", static (ref Html h, ConnectionFact d) => h.Text(d.Client)),
+        new("nas.awake.type", static (ref Html h, ConnectionFact d) => h.Text(d.Type)),
+        new("nas.awake.file", static (ref Html h, ConnectionFact d) => h.T(d.Active switch { true => "nas.awake.open", false => "nas.awake.idle", null => "nas.awake.unknown" })),
+    ];
+
     public override async ValueTask Load(PageContext c)
     {
         var r = await c.Run(read, default);
@@ -48,6 +55,7 @@ public sealed class NasRulesPage(ReadNasAccess read) : Page
     {
         page.Title("nas.rules_title").Sub("nas.rules_intro").Layout("narrow stack").Back("/settings");
         page.Action(new LinkButton(NewAddress, "nas.rule.add", ButtonKind.Primary) { IconName = Ic.Plus });
+        page.Add(new Card("nas.awake", new Table<ConnectionFact>(_view.AwakeBy, AwakeColumns, "nas.awake.empty") { LabelKey = "nas.awake", Empty = new EmptyState(Ic.Check, "nas.awake.empty") }));
         page.Add(new Card("nas.rules", new Table<RuleRow>(_view.Rules, RuleColumns, "nas.rule.empty")
         {
             LabelKey = "nas.rules",
@@ -127,6 +135,13 @@ public sealed class NasLeaseEndPage(ReadNasAccess read, EndNasLeaseFromSettings 
     private Lease? _lease;
 
     private static Guid IdOf(PageContext c) => c.RouteGuid("id") ?? Guid.Empty;
+
+    private static readonly Column<ConnectionFact>[] AwakeColumns =
+    [
+        new("nas.awake.client", static (ref Html h, ConnectionFact d) => h.Text(d.Client)),
+        new("nas.awake.type", static (ref Html h, ConnectionFact d) => h.Text(d.Type)),
+        new("nas.awake.file", static (ref Html h, ConnectionFact d) => h.T(d.Active switch { true => "nas.awake.open", false => "nas.awake.idle", null => "nas.awake.unknown" })),
+    ];
 
     public override async ValueTask Load(PageContext c)
     {

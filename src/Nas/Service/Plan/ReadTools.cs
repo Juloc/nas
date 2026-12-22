@@ -68,9 +68,9 @@ public sealed class NasReadPlan(TimeProvider clock, Zones zones) : Service<None,
 /// <summary>One app's rule with the hours as "HH:mm", the same as <c>nas_save_rule</c> takes.</summary>
 public sealed record NasRuleLine(string App, string Kind, int EveryMinutes, string HoursFrom, string HoursTo, int LeaseMinutes, int LeaseMax);
 
-public sealed record NasAccessAnswer(IReadOnlyList<NasRuleLine> Rules, IReadOnlyList<Lease> Leases);
+public sealed record NasAccessAnswer(IReadOnlyList<NasRuleLine> Rules, IReadOnlyList<Lease> Leases, IReadOnlyList<ConnectionFact> AwakeBy);
 
-/// <summary>The rules of every app and the leases that are live now.</summary>
+/// <summary>The rules of every app, the leases that are live now and the devices that hold the NAS awake.</summary>
 [Tool]
 public sealed class NasReadAccess(TimeProvider clock) : Service<None, NasAccessAnswer>
 {
@@ -80,6 +80,6 @@ public sealed class NasReadAccess(TimeProvider clock) : Service<None, NasAccessA
     {
         var rules = await NasPlanStore.ReadRulesAsync(c.Sql, c.Ct);
         var leases = await NasPlanStore.ReadActiveLeasesAsync(c.Sql, clock.GetUtcNow(), c.Ct);
-        return new NasAccessAnswer(rules.Select(r => new NasRuleLine(r.App, r.Kind, r.EveryMinutes, NasInput.FormatTime(r.HoursFrom), NasInput.FormatTime(r.HoursTo), r.LeaseMinutes, r.LeaseMax)).ToList(), leases);
+        return new NasAccessAnswer(rules.Select(r => new NasRuleLine(r.App, r.Kind, r.EveryMinutes, NasInput.FormatTime(r.HoursFrom), NasInput.FormatTime(r.HoursTo), r.LeaseMinutes, r.LeaseMax)).ToList(), leases, (await NasStore.ReadConfigAsync(c.Sql, c.Ct)).AwakeBy ?? []);
     }
 }

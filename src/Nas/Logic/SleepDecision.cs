@@ -10,7 +10,11 @@ public sealed record SleepInput(
     WindowState Windows, int ActiveLeases, int MinAwakeMinutes, int GraceMinutes, IReadOnlyCollection<string>? PermanentClients = null);
 
 /// <summary>What to do and why: <see cref="Reasons"/> are the codes of every reason the NAS stays awake (empty while it may sleep), <see cref="LastActiveAt"/> the new value to keep for the next round.</summary>
-public sealed record SleepVerdict(SleepAction Action, string Code, IReadOnlyList<string> Reasons, DateTimeOffset? LastActiveAt);
+public sealed record SleepVerdict(SleepAction Action, string Code, IReadOnlyList<string> Reasons, DateTimeOffset? LastActiveAt)
+{
+    /// <summary>The devices behind the reason <c>open_connections</c>: one line per client and kind, at most <see cref="SleepDecision.MaxBlockers"/>.</summary>
+    public IReadOnlyList<ConnectionFact> AwakeBy { get; init; } = [];
+}
 
 /// <summary>
 /// The rule of PLAN 6 as pure logic. The NAS may sleep only when none of these holds: the pause switch (automatics off), an open window (weekly, care or "stay until"), a lease, the minimum awake time after a wake, a job running,
@@ -28,10 +32,18 @@ public static class SleepDecision
     public static bool Blocks(ConnectionFact c, IReadOnlyCollection<string>? permanent) =>
         !(permanent is { Count: > 0 } && NasInput.NormalizeClient(c.Client) is { } client && permanent.Contains(client) && c.Active != true);
 
+    public const int MaxBlockers = 20;
+
+    /// <summary>The connections that keep the NAS awake, a device with several of one kind once (an open file on any of them counts).</summary>
+    private static List<ConnectionFact> BlockersOf(NasFacts f, IReadOnlyCollection<string>? permanent) =>
+        [.. f.Connections.Where(c => Blocks(c, permanent)).GroupBy(c => (c.Type, c.Client))
+            .Select(g => new ConnectionFact(g.Key.Type, g.Key.Client, g.Any(c => c.Active == true) ? true : g.Any(c => c.Active is null) ? null : false)).Take(MaxBlockers)];
+
     public static SleepVerdict Decide(SleepInput i)
     {
         if (!i.Reachable) return new SleepVerdict(SleepAction.StayAwake, NotReachable, [], i.LastActiveAt);
         var reasons = new List<string>();
+        IReadOnlyList<ConnectionFact> blockers = [];
         if (!i.AutomaticsOn) reasons.Add(Paused);
         if (i.Windows.Open.Any(w => w.Kind == WindowKind.Weekly)) reasons.Add(Window);
         if (i.Windows.Open.Any(w => w.Kind == WindowKind.Care)) reasons.Add(Care);
@@ -45,9 +57,10 @@ public static class SleepDecision
             if (f.Volumes.Count == 0) reasons.Add(NoVolumes);
             if (f.Volumes.Any(v => !v.Healthy) || f.Disks.Any(d => !d.Healthy)) reasons.Add(Degraded);
             if (f.BusyJobs.Count > 0) reasons.Add(Busy);
-            if (f.Connections.Any(c => Blocks(c, i.PermanentClients))) reasons.Add(Connections);
+            blockers = BlockersOf(f, i.PermanentClients);
+            if (blockers.Count > 0) reasons.Add(Connections);
         }
-        if (reasons.Count > 0) return new SleepVerdict(SleepAction.StayAwake, reasons[0], reasons, i.Now);
+        if (reasons.Count > 0) return new SleepVerdict(SleepAction.StayAwake, reasons[0], reasons, i.Now) { AwakeBy = blockers };
         // no reason left: the grace time counts from the last round that had one (a first round without one starts it now)
         var last = i.LastActiveAt ?? i.Now;
         if (i.Now < last.AddMinutes(i.GraceMinutes)) return new SleepVerdict(SleepAction.StayAwake, Grace, [], last);
