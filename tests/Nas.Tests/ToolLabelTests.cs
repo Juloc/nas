@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Base.Service;
 using Nas.Backup;
+using Nas.Plan;
 
 namespace Nas.Tests;
 
@@ -42,6 +43,16 @@ public class ToolLabelTests
     {
         var named = Table.Select(r => (string)r[0]).ToHashSet();
         Assert.Equal(named.OrderBy(x => x), ToolTypes().Select(ToolMarks.Name).OrderBy(x => x));
+    }
+
+    [Fact]
+    public void A_window_the_ai_deletes_is_put_back_as_it_was()
+    {
+        Assert.Equal(typeof(RestoreNasWindow), InfoOf(typeof(NasDeleteWindow)).Restore);
+        var row = new WindowRow(Guid.NewGuid(), 0b1010001, 18 * 60, 30, "Abend");
+        Assert.Equal(new NasInput.Window(row.Label, row.Days, row.FromMin, row.ToMin), AiRecords.WindowFrom(AiRecords.Window(row).ToJsonString()));
+        Assert.Null(AiRecords.WindowFrom("{}"));
+        Assert.Null(AiRecords.WindowFrom("[1]"));
     }
 
     [Fact]

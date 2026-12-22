@@ -45,6 +45,9 @@ public static class NasPlanStore
     public static async Task<WindowRow?> ReadWindowAsync(SqlScope sql, Guid id, CancellationToken ct) =>
         (await sql.QueryAsync("select id, days, from_min, to_min, label from windows where id = $1", static r => new WindowRow(r.GetGuid(0), r.GetInt16(1), r.GetInt32(2), r.GetInt32(3), r.GetString(4)), ct, id)).FirstOrDefault();
 
+    public static async Task<WindowRow?> ReadWindowAsync(SqlTx tx, Guid id, CancellationToken ct) =>
+        (await tx.QueryAsync("select id, days, from_min, to_min, label from windows where id = $1", static r => new WindowRow(r.GetGuid(0), r.GetInt16(1), r.GetInt32(2), r.GetInt32(3), r.GetString(4)), ct, id)).FirstOrDefault();
+
     public static ValueTask<int> InsertWindowAsync(SqlTx tx, Guid id, NasInput.Window w, CancellationToken ct) =>
         tx.ExecAsync("insert into windows (id, days, from_min, to_min, label) values ($1, $2, $3, $4, $5)", ct, id, (short)w.Days, w.FromMin, w.ToMin, w.Label);
 

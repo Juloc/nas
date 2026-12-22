@@ -55,12 +55,16 @@ public class SaveNasWindow(TimeProvider clock) : Service<WindowInput, None>
         var (w, _) = NasInput.CleanWindow(c.In.Label, c.In.Days, c.In.From, c.In.To);
         if (c.In.Id is { } id)
         {
+            var before = c.Recording ? await NasPlanStore.ReadWindowAsync(c.Tx, id, c.Ct) : null;
             if (await NasPlanStore.UpdateWindowAsync(c.Tx, id, w, c.Ct) == 0) return Error.NotFound("nas.window_unknown", "This window is not there (anymore).");
+            if (before is not null) c.Changed("update", AiRecords.WindowEntity, id.ToString("D"), AiRecords.Window(before), AiRecords.Window(w));          // TOOL-06
         }
         else
         {
             if (await NasPlanStore.CountWindowsAsync(c.Tx, c.Ct) >= NasInput.MaxWindows) return Error.Conflict("nas.too_many_windows", "There are as many windows as the plan holds.");
-            await NasPlanStore.InsertWindowAsync(c.Tx, Guid.CreateVersion7(), w, c.Ct);
+            var made = Guid.CreateVersion7();
+            await NasPlanStore.InsertWindowAsync(c.Tx, made, w, c.Ct);
+            if (c.Recording) c.Changed("create", AiRecords.WindowEntity, made.ToString("D"), null, AiRecords.Window(w));
         }
         await NasStore.AddEventAsync(c.Tx, clock.GetUtcNow(), "settings", "nas", c.Caller.Name, "window", c.Ct);
         return new None();
@@ -75,8 +79,26 @@ public class DeleteNasWindow(TimeProvider clock) : Service<Guid, None>
 
     protected override async ValueTask<Result<None>> Run(Call<Guid> c)
     {
-        if (await NasPlanStore.DeleteWindowAsync(c.Tx, c.In, c.Ct) == 0) return Error.NotFound("nas.window_unknown", "This window is not there (anymore).");
+        if (await NasPlanStore.ReadWindowAsync(c.Tx, c.In, c.Ct) is not { } row || await NasPlanStore.DeleteWindowAsync(c.Tx, c.In, c.Ct) == 0) return Error.NotFound("nas.window_unknown", "This window is not there (anymore).");
+        c.Archive(AiRecords.WindowEntity, c.In.ToString("D"), AiRecords.Window(row));          // TOOL-06: the AI's delete is never final (does nothing for a page); RestoreNasWindow puts it back
         await NasStore.AddEventAsync(c.Tx, clock.GetUtcNow(), "settings", "nas", c.Caller.Name, "window_deleted", c.Ct);
+        return new None();
+    }
+}
+
+/// <summary>Puts back a window the AI deleted (TOOL-06), with its old id. The person runs it from "what my AI did"; a window of that id that is there again and a full plan are refused.</summary>
+[NoTool("the base puts back what the AI deleted: the button on 'what my AI did'")]
+public sealed class RestoreNasWindow(TimeProvider clock) : Service<AiArchived, None>
+{
+    public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin);
+
+    protected override async ValueTask<Result<None>> Run(Call<AiArchived> c)
+    {
+        if (c.In.Entity != AiRecords.WindowEntity || !Guid.TryParse(c.In.Id, out var id) || AiRecords.WindowFrom(c.In.Json) is not { } w) return Error.Conflict("nas.window_not_restorable", "This window cannot be put back.");
+        if (await NasPlanStore.ReadWindowAsync(c.Tx, id, c.Ct) is not null) return Error.Conflict("nas.window_exists", "This window is there again already.");
+        if (await NasPlanStore.CountWindowsAsync(c.Tx, c.Ct) >= NasInput.MaxWindows) return Error.Conflict("nas.too_many_windows", "There are as many windows as the plan holds.");
+        await NasPlanStore.InsertWindowAsync(c.Tx, id, w, c.Ct);
+        await NasStore.AddEventAsync(c.Tx, clock.GetUtcNow(), "settings", "nas", c.Caller.Name, "window", c.Ct);
         return new None();
     }
 }
@@ -93,7 +115,13 @@ public class SaveNasCare(TimeProvider clock) : Service<CareInput, None>
 
     protected override async ValueTask<Result<None>> Run(Call<CareInput> c)
     {
-        await NasPlanStore.SaveCareAsync(c.Tx, NasInput.CleanCare(c.In.From, c.In.To).Value, c.Ct);
+        var care = NasInput.CleanCare(c.In.From, c.In.To).Value;
+        if (c.Recording)
+        {
+            var old = await NasStore.ReadConfigAsync(c.Tx, c.Ct);
+            c.Changed("update", "care", AiRecords.NasId, AiRecords.Care(old.CareFrom, old.CareTo), AiRecords.Care(care.FromMin, care.ToMin));          // TOOL-06
+        }
+        await NasPlanStore.SaveCareAsync(c.Tx, care, c.Ct);
         await NasStore.AddEventAsync(c.Tx, clock.GetUtcNow(), "settings", "nas", c.Caller.Name, "care", c.Ct);
         return new None();
     }

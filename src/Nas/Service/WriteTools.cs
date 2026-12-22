@@ -6,7 +6,7 @@ namespace Nas;
 
 // The write tools of the NAS for the AI (plan "MCP", TOOL-01, TOOL-03). Each one is a thin service under the tool's own name (the name of a tool is its class name in snake case) that runs the very same code as the settings form:
 // the tools below that take the form's input are subclasses of the form's service (same check, same write, same history line); the ones whose form input is a bare value take a named argument and hand it to the form's service.
-// No tool names an Undo: base's contract wants one Guid that undoes the call alone, and none of these has one (the old values are not kept; the history says what changed). Never a tool: SaveNasAccess (the DSM password, C-07) and
+// No tool names an Undo: base's contract wants one Guid that undoes the call alone, and none of these has one (the base keeps the values before and after, and a deleted window can be put back, TOOL-06). Never a tool: SaveNasAccess (the DSM password, C-07) and
 // making, renewing or removing the backup target (a password answered once). The history line of each carries the person's name, as for the form.
 
 /// <summary>Creates (no <c>id</c>) or changes (with the <c>id</c> of <c>nas_read_plan</c>) one weekly awake window. Routine.</summary>
@@ -15,10 +15,11 @@ public sealed class NasSaveWindow(TimeProvider clock) : SaveNasWindow(clock)
 {
 }
 
-/// <summary>Deletes one weekly window; the NAS then sleeps in those hours. Dangerous: it always asks the owner.</summary>
+/// <summary>Deletes one weekly window; the NAS then sleeps in those hours. Dangerous: it always asks the owner, who can put the window back (TOOL-06).</summary>
 [Tool]
 public sealed class NasDeleteWindow(TimeProvider clock) : DeleteNasWindow(clock)
 {
+    public override ServiceInfo Info => base.Info with { Restore = typeof(RestoreNasWindow) };
 }
 
 /// <summary>Sets the hours of the nightly care window. Routine.</summary>
@@ -59,6 +60,19 @@ public sealed class NasSetWolTarget(Npgsql.NpgsqlDataSource db, IWaker waker, Ti
 {
 }
 
+/// <summary>Runs one of the quick choices and tells the base what changed (TOOL-06). The inner call is a new one without the journal, so the record is made here.</summary>
+internal static class ChoiceRecord
+{
+    public static async ValueTask<Result<None>> Run<T>(Call<T> c, Func<ValueTask<Result<None>>> run)
+    {
+        if (!c.Recording) return await run();
+        var before = AiRecords.Choices(await NasStore.ReadConfigAsync(c.Tx, c.Ct));
+        var result = await run();
+        if (result.Ok) c.Changed("update", AiRecords.NasEntity, AiRecords.NasId, before, AiRecords.Choices(await NasStore.ReadConfigAsync(c.Tx, c.Ct)));
+        return result;
+    }
+}
+
 public sealed record NasStayAwakeInput(string? Until = null);
 
 /// <summary>Keeps the NAS awake until a time today ("HH:mm"), or takes that choice back when <c>until</c> is left out. Routine.</summary>
@@ -69,7 +83,7 @@ public sealed class NasStayAwake(StayNasAwake inner) : Service<NasStayAwakeInput
 
     protected override Error? Validate(NasStayAwakeInput i) => inner.Verify(i.Until);
 
-    protected override ValueTask<Result<None>> Run(Call<NasStayAwakeInput> c) => inner.Apply(new Call<string?>(c.In.Until, c.Caller, c.Tx, c.Ct, c.Client));
+    protected override ValueTask<Result<None>> Run(Call<NasStayAwakeInput> c) => ChoiceRecord.Run(c, () => inner.Apply(new Call<string?>(c.In.Until, c.Caller, c.Tx, c.Ct, c.Client)));
 }
 
 public sealed record NasSkipEveningInput(bool Skip);
@@ -80,7 +94,7 @@ public sealed class NasSkipEvening(SkipNasEvening inner) : Service<NasSkipEvenin
 {
     public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin);
 
-    protected override ValueTask<Result<None>> Run(Call<NasSkipEveningInput> c) => inner.Apply(new Call<bool>(c.In.Skip, c.Caller, c.Tx, c.Ct, c.Client));
+    protected override ValueTask<Result<None>> Run(Call<NasSkipEveningInput> c) => ChoiceRecord.Run(c, () => inner.Apply(new Call<bool>(c.In.Skip, c.Caller, c.Tx, c.Ct, c.Client)));
 }
 
 public sealed record NasAutomaticsInput(bool On);
@@ -91,5 +105,5 @@ public sealed class NasSetAutomatics(SetNasAutomatics inner) : Service<NasAutoma
 {
     public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin) { Danger = Danger.Dangerous };
 
-    protected override ValueTask<Result<None>> Run(Call<NasAutomaticsInput> c) => inner.Apply(new Call<bool>(c.In.On, c.Caller, c.Tx, c.Ct, c.Client));
+    protected override ValueTask<Result<None>> Run(Call<NasAutomaticsInput> c) => ChoiceRecord.Run(c, () => inner.Apply(new Call<bool>(c.In.On, c.Caller, c.Tx, c.Ct, c.Client)));
 }

@@ -39,10 +39,14 @@ public class SaveNasRule(TimeProvider clock) : Service<RuleInput, None>
     protected override async ValueTask<Result<None>> Run(Call<RuleInput> c)
     {
         var (r, _) = NasInput.CleanRule(c.In.App, c.In.Kind, c.In.Every, c.In.HoursFrom, c.In.HoursTo, c.In.LeaseMinutes, c.In.LeaseMax, c.In.IsNew);
-        var there = await NasPlanStore.ReadRuleAsync(c.Tx, r.App, c.Ct) is not null;
+        var old = await NasPlanStore.ReadRuleAsync(c.Tx, r.App, c.Ct);
+        var there = old is not null;
         if (c.In.IsNew && there) return new Error(ErrorKind.Invalid, "invalid", "This app has a rule already.", new Dictionary<string, string> { ["app"] = "taken" });
         if (!c.In.IsNew && !there) return Error.NotFound("nas.rule_unknown", "This app has no rule (anymore).");
         await NasPlanStore.UpsertRuleAsync(c.Tx, r, c.Ct);
+        if (c.Recording)          // TOOL-06
+            c.Changed(there ? "update" : "create", AiRecords.RuleEntity, r.App, old is null ? null : AiRecords.Rule(old.Kind, old.EveryMinutes, old.HoursFrom, old.HoursTo, old.LeaseMinutes, old.LeaseMax),
+                AiRecords.Rule(r.Kind, r.EveryMinutes, r.HoursFrom, r.HoursTo, r.LeaseMinutes, r.LeaseMax));
         await NasStore.AddEventAsync(c.Tx, clock.GetUtcNow(), "settings", r.App, c.Caller.Name, "rule", c.Ct);
         return new None();
     }
@@ -60,6 +64,7 @@ public class EndNasLeaseFromSettings(TimeProvider clock) : Service<Guid, None>
         if (await NasStore.ReadLeaseAsync(c.Tx, c.In, c.Ct) is not { } row) return Error.NotFound("lease_not_found", "No such lease.");
         if (!row.Lease.IsActive(now)) return Error.Conflict("lease.ended", "The lease has ended.");
         await NasStore.EndLeaseAsync(c.Tx, c.In, now, Leases.Released, c.Ct);
+        if (c.Recording) c.Changed("end", AiRecords.LeaseEntity, c.In.ToString("D"), AiRecords.Lease(row.Lease), null);          // TOOL-06
         await NasStore.AddEventAsync(c.Tx, now, "lease", row.Lease.App, c.Caller.Name, "ended", c.Ct);
         return new None();
     }

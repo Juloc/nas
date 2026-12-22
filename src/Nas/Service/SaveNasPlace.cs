@@ -18,7 +18,9 @@ public class SaveNasPlace(TimeProvider clock) : Service<NasPlaceInput, None>
     protected override async ValueTask<Result<None>> Run(Call<NasPlaceInput> c)
     {
         var (place, _) = NasInput.CleanPlace(c.In.Address, c.In.Mac, c.In.Broadcast, c.In.DsmPort, c.In.DsmHttps, c.In.TrustOwnCert, c.In.Shares, c.In.PermanentClients, c.In.JulosHost, c.In.JulosPerson, c.In.WolTarget);
+        var before = c.Recording ? AiRecords.Place(await NasStore.ReadConfigAsync(c.Tx, c.Ct)) : null;
         await NasStore.SavePlaceAsync(c.Tx, place, c.Ct);
+        if (before is not null) c.Changed("update", "place", AiRecords.NasId, before, AiRecords.Place(await NasStore.ReadConfigAsync(c.Tx, c.Ct)));          // TOOL-06
         await NasStore.AddEventAsync(c.Tx, clock.GetUtcNow(), "settings", "nas", c.Caller.Name, "place", c.Ct);
         return new None();
     }
