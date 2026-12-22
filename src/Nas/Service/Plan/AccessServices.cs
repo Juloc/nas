@@ -70,7 +70,8 @@ public class EndNasLeaseFromSettings(TimeProvider clock) : Service<Guid, None>
     }
 }
 
-public sealed record HistoryQuery(long? After, int Limit = 25);
+/// <summary>One page of the history; <paramref name="Kind"/> narrows it to one kind (null: all).</summary>
+public sealed record HistoryQuery(long? After, int Limit = 25, string? Kind = null);
 
 public sealed record HistoryPage(IReadOnlyList<EventRow> Items, long? Next);
 
@@ -83,7 +84,7 @@ public sealed class ReadNasHistory : Service<HistoryQuery, HistoryPage>
     protected override async ValueTask<Result<HistoryPage>> Run(Call<HistoryQuery> c)
     {
         var limit = Math.Clamp(c.In.Limit, 1, 100);
-        var rows = await NasPlanStore.ReadEventsAsync(c.Sql, c.In.After, limit, c.Ct);
+        var rows = await NasPlanStore.ReadEventsAsync(c.Sql, c.In.After, limit, c.In.Kind, null, null, null, c.Ct);
         return rows.Count > limit ? new HistoryPage(rows.Take(limit).ToList(), rows[limit - 1].Id) : new HistoryPage(rows, null);
     }
 }

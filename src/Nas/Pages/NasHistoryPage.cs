@@ -14,14 +14,30 @@ public sealed class NasHistoryPage(ReadNasHistory read) : Page
 
     private HistoryPage _page = new([], null);
 
-    private static readonly Column<EventRow>[] Columns =
-    [
-        new("nas.event.at", static (ref Html h, EventRow e) => h.Stamp(e.At)) { Width = ColumnWidth.Medium },          // "yesterday, 22:32" on one line
-        new("nas.event.kind", static (ref Html h, EventRow e) => h.T("nas.event.kind." + e.Kind)),
-        new("nas.event.app", static (ref Html h, EventRow e) => h.Text(e.App)) { From = ColumnFrom.M },
-        new("nas.event.person", static (ref Html h, EventRow e) => h.Text(e.Person)) { From = ColumnFrom.M },
-        new("nas.event.detail", static (ref Html h, EventRow e) => Reason(ref h, e.Detail)) { OwnLine = true },
-    ];
+    /// <summary>The filters of the page: the word in the address, its text and the kind of the history it shows. An unknown word shows everything.</summary>
+    private static readonly (string Word, string TextKey, string? Kind)[] Filters =
+        [("", "nas.history.all", null), ("wake", "nas.history.wake", "wake"), ("refused", "nas.history.refused", "refused"), ("failed", "nas.history.failed", "read_failed")];
+
+    private int _filter;
+
+    private static void Title(ref Html h, EventRow e)
+    {
+        h.T("nas.event.kind." + e.Kind);
+        if (e.App.Length > 0) h.Text(" · " + e.App);
+    }
+
+    private static void Sub(ref Html h, EventRow e)
+    {
+        h.Clock(e.At);
+        if (e.Person.Length > 0) h.Text(" · " + e.Person);
+        if (e.Detail.Length > 0) { h.Text(" · "); Reason(ref h, e.Detail); }
+    }
+
+    private static void Mark(ref Html h, EventRow e)
+    {
+        if (e.Kind == "refused") Badge.Gone("nas.history.refused").Write(ref h);
+        else if (e.Kind == "read_failed") Badge.Danger("nas.history.failed_one").Write(ref h);
+    }
 
     /// <summary>
     /// The detail in words where the app has a text for its code (<c>err.&lt;code&gt;</c>): a code alone ("nas.auth_failed"), a code and what the app said it was for ("quiet_hours:Nachtsicherung"), or what was
@@ -46,15 +62,37 @@ public sealed class NasHistoryPage(ReadNasHistory read) : Page
 
     public override async ValueTask Load(PageContext c)
     {
-        var r = await c.Run(read, new HistoryQuery(long.TryParse(c.Query("after"), out var after) ? after : null));
+        _filter = Math.Max(0, Array.FindIndex(Filters, f => f.Word == c.Query("show")));
+        var r = await c.Run(read, new HistoryQuery(long.TryParse(c.Query("after"), out var after) ? after : null, Kind: Filters[_filter].Kind));
         if (!r.Ok) { c.Fail(r.Error!); return; }
         _page = r.Value;
+    }
+
+    private static string At(string word, long? after)
+    {
+        var show = word.Length > 0 ? "show=" + word : "";
+        var next = after is { } id ? "after=" + id.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        return show.Length + next.Length == 0 ? Address : Address + "?" + show + (show.Length > 0 && next.Length > 0 ? "&" : "") + next;
     }
 
     public override void Define(PageBody page)
     {
         page.Title("nas.history_title").Sub("nas.history_intro").Layout("narrow stack").Back("/settings");
-        page.Add(new Card(null, new Table<EventRow>(_page.Items, Columns, "nas.event.empty") { LabelKey = "nas.history_title", Empty = new EmptyState(Ic.List, "nas.event.empty") }));
-        page.Add(new Pager(_page.Next is { } next ? "?after=" + next.ToString(System.Globalization.CultureInfo.InvariantCulture) : null));
+        page.Add(new Chips("nas.history.filter", [.. Filters.Select((f, i) => new Chip(At(f.Word, null), f.TextKey, i == _filter))]));
+        page.Add(new ByDay(_page.Items, _page.Next is { } next ? new DayMore(At(Filters[_filter].Word, next)) : null));
+    }
+
+    /// <summary>The events under their days. The day is the one of the zone the page is written in (as the time of day of a row is), so it is asked for while writing.</summary>
+    private sealed class ByDay(IReadOnlyList<EventRow> rows, DayMore? earlier) : IComponent
+    {
+        public void Write(ref Html h)
+        {
+            var zone = h.Context.Zone;
+            DateOnly DayOf(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, zone).DateTime);
+            new DayList<EventRow>(rows, e => DayOf(e.At), "nas.history_title", Title)
+            {
+                Sub = Sub, Amount = Mark, Today = DayOf(h.Context.Now), Empty = new EmptyState(Ic.List, "nas.event.empty"), Earlier = earlier,
+            }.Write(ref h);
+        }
     }
 }

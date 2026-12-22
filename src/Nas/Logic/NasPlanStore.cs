@@ -65,11 +65,7 @@ public static class NasPlanStore
     public static ValueTask<int> SetSkipDateAsync(SqlTx tx, DateOnly? day, CancellationToken ct) =>
         tx.ExecAsync("update nas set skip_date = $1, updated_at = now() where id = 1", ct, day);
 
-    /// <summary>The newest events first, the ones older than the event of <paramref name="after"/> (a cursor, never an offset, LIST-01); one more than <paramref name="limit"/> is read to know whether there is a next page.</summary>
-    public static Task<List<EventRow>> ReadEventsAsync(SqlScope sql, long? after, int limit, CancellationToken ct) =>
-        ReadEventsAsync(sql, after, limit, null, null, null, null, ct);
-
-    /// <summary>The same, narrowed by kind, app and a span of time (from, to excluded); an empty filter is no filter. The tool of the AI uses it.</summary>
+    /// <summary>The newest events first, the ones older than the event of <paramref name="after"/> (a cursor, never an offset, LIST-01), narrowed by kind, app and a span of time (from, to excluded; null: no filter); one more than <paramref name="limit"/> is read to know whether there is a next page.</summary>
     public static async Task<List<EventRow>> ReadEventsAsync(SqlScope sql, long? after, int limit, string? kind, string? app, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct) =>
         await sql.QueryAsync("select id, at, kind, app, person, detail from events where ($1::bigint is null or id < $1) and ($3::text is null or kind = $3) and ($4::text is null or app = $4) and ($5::timestamptz is null or at >= $5) and ($6::timestamptz is null or at < $6) order by id desc limit $2",
             static r => new EventRow(r.GetInt64(0), r.GetFieldValue<DateTimeOffset>(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5)), ct, after, limit + 1, kind, app, from, to);
