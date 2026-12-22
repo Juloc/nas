@@ -91,7 +91,7 @@ public sealed class NasHistoryPage(ReadNasHistory read) : Page
             DateOnly DayOf(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, zone).DateTime);
             new DayList<EventRow>(rows, e => DayOf(e.At), "nas.history_title", Title)
             {
-                Sub = Sub, Amount = Mark, Today = DayOf(h.Context.Now), Empty = new EmptyState(Ic.List, "nas.event.empty"), Earlier = earlier,
+                Sub = Sub, SubWraps = true, Amount = Mark, Today = DayOf(h.Context.Now), Empty = new EmptyState(Ic.List, "nas.event.empty"), Earlier = earlier,
             }.Write(ref h);
         }
     }
