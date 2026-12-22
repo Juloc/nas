@@ -16,7 +16,7 @@ public sealed class NasHistoryPage(ReadNasHistory read) : Page
 
     private static readonly Column<EventRow>[] Columns =
     [
-        new("nas.event.at", static (ref Html h, EventRow e) => h.Stamp(e.At)),
+        new("nas.event.at", static (ref Html h, EventRow e) => h.Stamp(e.At)) { Width = ColumnWidth.Medium },          // "yesterday, 22:32" on one line
         new("nas.event.kind", static (ref Html h, EventRow e) => h.T("nas.event.kind." + e.Kind)),
         new("nas.event.app", static (ref Html h, EventRow e) => h.Text(e.App)) { From = ColumnFrom.M },
         new("nas.event.person", static (ref Html h, EventRow e) => h.Text(e.Person)) { From = ColumnFrom.M },
