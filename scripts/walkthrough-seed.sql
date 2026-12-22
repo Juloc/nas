@@ -40,7 +40,8 @@ from (select id from users order by created_at limit 1) as u, (values
 
 
 -- The NAS app's own rows (the history is inserted oldest first, so a higher id is a later event, as in the app): an address of the documentation range, an account name, a short history. Made-up; no password is written (nobody can type one into a file, C-07).
-update nas set address = '192.0.2.20', mac = '00:11:32:aa:bb:cc', broadcast = '192.0.2.255', shares = array['media', 'paperless'], account_name = 'nas-app';
+update nas set address = '192.0.2.20', mac = '00:11:32:aa:bb:cc', broadcast = '192.0.2.255', shares = array['media', 'paperless'], account_name = 'nas-app',
+  awake_by = '[{"Type":"CIFS","Client":"192.0.2.77","Active":true},{"Type":"NFS","Client":"192.0.2.78","Active":null}]';
 insert into windows (id, days, from_min, to_min, label) values
   ('00000000-0000-7000-8000-0000000000b1', 31, 1080, 1380, 'Feierabend'),
   ('00000000-0000-7000-8000-0000000000b2', 96, 540, 1380, 'Wochenende');

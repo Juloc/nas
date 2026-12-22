@@ -5,8 +5,8 @@ using Base.Web.Settings;
 
 namespace Nas.Plan;
 
-/// <summary>What the area "Zugriffe" shows: the rules of the apps and the leases that are live now.</summary>
-public sealed record AccessView(IReadOnlyList<RuleRow> Rules, IReadOnlyList<Lease> Leases);
+/// <summary>What the area "Zugriffe" shows: the rules of the apps, the leases that are live now and the devices that held the NAS awake at the last look.</summary>
+public sealed record AccessView(IReadOnlyList<RuleRow> Rules, IReadOnlyList<Lease> Leases, IReadOnlyList<ConnectionFact> AwakeBy);
 
 [NoTool("the rules are read at the settings page")]
 public sealed class ReadNasAccess(TimeProvider clock) : Service<None, AccessView>
@@ -14,7 +14,7 @@ public sealed class ReadNasAccess(TimeProvider clock) : Service<None, AccessView
     public override ServiceInfo Info => new(Op.Read, BasePermissions.Settings, Area.Admin);
 
     protected override async ValueTask<Result<AccessView>> Run(Call<None> c) =>
-        new AccessView(await NasPlanStore.ReadRulesAsync(c.Sql, c.Ct), await NasPlanStore.ReadActiveLeasesAsync(c.Sql, clock.GetUtcNow(), c.Ct));
+        new AccessView(await NasPlanStore.ReadRulesAsync(c.Sql, c.Ct), await NasPlanStore.ReadActiveLeasesAsync(c.Sql, clock.GetUtcNow(), c.Ct), (await NasStore.ReadConfigAsync(c.Sql, c.Ct)).AwakeBy ?? []);
 }
 
 [NoTool("the rules are read at the settings page")]

@@ -11,7 +11,7 @@ public interface ICycleStore
 {
     Task<CycleSnapshot> LoadAsync(CancellationToken ct);
     Task SaveFactsAsync(DateTimeOffset at, NasFacts facts, CancellationToken ct);
-    Task SaveStateAsync(DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, CancellationToken ct);
+    Task SaveStateAsync(DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, IReadOnlyList<ConnectionFact> awakeBy, CancellationToken ct);
     /// <summary>The wake that was watched is over (the NAS answered, or the time ran out): forgets it, and when the NAS came up after <paramref name="observedSeconds"/> keeps that in the average for "readyInSeconds".</summary>
     Task ClearWakeAsync(int? observedSeconds, CancellationToken ct);
     Task EndLeaseAsync(Guid id, DateTimeOffset at, string reason, CancellationToken ct);
@@ -49,7 +49,7 @@ public sealed class NasCycle(ICycleStore store, NasAdapters adapters, TimeProvid
         var probe = await adapter.ProbeAsync(ct);
         if (!probe.Reachable)
         {
-            await store.SaveStateAsync(null, cfg.LastActiveAt, now, null, "", ct);
+            await store.SaveStateAsync(null, cfg.LastActiveAt, now, null, "", [], ct);
             if (cfg.WakeSentAt is not { } sent) return new CycleResult(Down);
             if (now - sent < WakeGiveUp) return new CycleResult(Waking);
             await store.AddEventAsync(now, "wake", cfg.WakeApp, cfg.WakePerson, "timeout", ct);
@@ -71,7 +71,7 @@ public sealed class NasCycle(ICycleStore store, NasAdapters adapters, TimeProvid
         else if (cfg.LastError != read.Error!.Code) await store.AddEventAsync(now, "read_failed", "", "", read.Error.Code, ct);     // once per kind of failure, not every two minutes
 
         var verdict = Decide(snap, probe.Reachable, read.Ok ? read.Value : null, awakeSince, cfg.LastActiveAt, now);
-        await store.SaveStateAsync(awakeSince, verdict.LastActiveAt, now, read.Ok ? null : read.Error!.Code, Reasons(verdict), ct);
+        await store.SaveStateAsync(awakeSince, verdict.LastActiveAt, now, read.Ok ? null : read.Error!.Code, Reasons(verdict), verdict.AwakeBy, ct);
         if (verdict.Action != SleepAction.Sleep) return new CycleResult(Stayed, verdict);
 
         // right before: everything is read again, with a fresh plan and fresh leases, and must say "sleep" a second time
@@ -86,7 +86,7 @@ public sealed class NasCycle(ICycleStore store, NasAdapters adapters, TimeProvid
         if (again.Action != SleepAction.Sleep)
         {
             await store.AddEventAsync(now, "refused", "", "", "sleep_recheck:" + again.Code, ct);
-            await store.SaveStateAsync(awakeSince, again.LastActiveAt, now, null, Reasons(again), ct);
+            await store.SaveStateAsync(awakeSince, again.LastActiveAt, now, null, Reasons(again), again.AwakeBy, ct);
             return new CycleResult(Rechecked, again);
         }
         var shutdown = await adapter.SleepAsync(ct);
@@ -96,7 +96,7 @@ public sealed class NasCycle(ICycleStore store, NasAdapters adapters, TimeProvid
             return new CycleResult(SleepFailed, again);
         }
         await store.AddEventAsync(now, "sleep", "", "", "ok", ct);
-        await store.SaveStateAsync(null, null, now, null, "", ct);
+        await store.SaveStateAsync(null, null, now, null, "", [], ct);
         return new CycleResult(Slept, again);
     }
 

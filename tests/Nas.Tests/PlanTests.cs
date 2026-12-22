@@ -104,6 +104,19 @@ public class PlanTests
     }
 
     [Fact]
+    public async Task The_devices_that_keep_the_nas_awake_are_read_back_as_they_were_kept()
+    {
+        await using var kit = await AppKit.StartAsync(background: false);
+        var admin = await kit.AddPersonAsync("Test Admin", "admin");
+        var read = kit.App.Services.GetRequiredService<ReadNasAccess>();
+        Assert.Empty((await RunAs(kit, admin.Token, read, default(None))).Result.Value.AwakeBy);
+        ConnectionFact[] devices = [new("CIFS", "192.0.2.77", true), new("NFS", "192.0.2.78", null)];
+        var now = kit.App.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+        await kit.App.Services.GetRequiredService<ICycleStore>().SaveStateAsync(now, now, now, null, "open_connections", devices, default);
+        Assert.Equal(devices, (await RunAs(kit, admin.Token, read, default(None))).Result.Value.AwakeBy);
+    }
+
+    [Fact]
     public async Task Ending_a_lease_from_the_settings_ends_it_and_writes_who_did_it()
     {
         await using var kit = await AppKit.StartAsync(background: false);
