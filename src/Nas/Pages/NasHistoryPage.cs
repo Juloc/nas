@@ -47,17 +47,21 @@ public sealed class NasHistoryPage(ReadNasHistory read) : Page
     internal static void Reason(ref Html h, string detail)
     {
         if (detail.Length == 0) return;
-        if (Known(ref h, "err.", detail) || Known(ref h, Happened, detail)) return;
+        if (Known(ref h, Happened, detail) || Known(ref h, "err.", detail)) return;          // what happened first: the base has general errors of the same name ("failed")
         var colon = detail.IndexOf(':');
         var head = colon > 0 ? detail[..colon] : "";
         var rest = detail[(colon + 1)..];
         if (head == "up") { h.T(Happened + "up", ("n", rest)); return; }
-        if (head.Length > 0 && Known(ref h, "err.", head)) { h.Text(" · " + rest); return; }          // what the app said it was for
-        if (head.Length == 0 || !Known(ref h, Happened, head)) { h.Text(detail); return; }
+        if (head.Length == 0 || !Known(ref h, Happened, head))
+        {
+            if (head.Length > 0 && Known(ref h, "err.", head)) h.Text(" · " + rest);          // what the app said it was for
+            else h.Text(detail);
+            return;
+        }
         h.Text(" · ");
         var end = head == "new" ? -1 : rest.IndexOfAny(['@', '#', ' ']);
         var code = end < 0 ? rest : rest[..end];
-        if (head == "new" || !(head == "sleep_recheck" ? Known(ref h, "nas.sleep.", code) : Known(ref h, "err.", code) || Known(ref h, Happened, code))) h.Text(rest);          // the caller's own words are never read as a code
+        if (head == "new" || !(head == "sleep_recheck" ? Known(ref h, "nas.sleep.", code) : Known(ref h, Happened, code) || Known(ref h, "err.", code))) h.Text(rest);          // the caller's own words are never read as a code
         else if (end >= 0) h.Text(" (" + rest[end..].Trim('@', ' ') + ")");
     }
 
