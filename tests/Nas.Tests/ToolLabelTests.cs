@@ -41,7 +41,7 @@ public class ToolLabelTests
     [Fact]
     public void The_table_names_every_tool_of_the_app_and_no_other()
     {
-        var named = Table.Select(r => (string)r[0]).ToHashSet();
+        var named = Table.Select(r => (string)((ITheoryDataRow)r).GetData()[0]!).ToHashSet();
         Assert.Equal(named.OrderBy(x => x), ToolTypes().Select(ToolMarks.Name).OrderBy(x => x));
     }
 
