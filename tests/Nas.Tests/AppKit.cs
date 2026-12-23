@@ -110,6 +110,21 @@ internal sealed class AppKit : IAsyncDisposable
         return request;
     }
 
+    /// <summary>Sends a form as the browser does (SEC-04): the token is read from the page <paramref name="from"/> shows this person, the origin is the test server's own.</summary>
+    public async Task<HttpResponseMessage> PostAsync(string url, string token, string from, params (string Name, string Value)[] fields)
+    {
+        var html = await (await Client.SendAsync(Get(from, token))).Content.ReadAsStringAsync();
+        var form = System.Text.RegularExpressions.Regex.Match(html, "name=\"_token\" value=\"([^\"]+)\"");
+        Assert.True(form.Success, $"{from}: no form with a token");
+        var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new FormUrlEncodedContent([new("_token", WebUtility.HtmlDecode(form.Groups[1].Value)), .. fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value))]),
+        };
+        request.Headers.Add("Cookie", Cookies.SessionName(new AppId(NasHost.AppIdValue), https: false) + "=" + token);
+        request.Headers.Add("Origin", "http://localhost");
+        return await Client.SendAsync(request);
+    }
+
     public async ValueTask DisposeAsync()
     {
         Client?.Dispose();

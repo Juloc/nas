@@ -140,6 +140,33 @@ public class PlanTests
     }
 
     [Fact]
+    public async Task The_rules_page_ends_a_lease_with_one_post_and_a_lease_that_is_gone_just_leads_back()
+    {
+        await using var kit = await AppKit.StartAsync(background: false);
+        var admin = await kit.AddPersonAsync("Test Admin", "admin");
+        var db = kit.App.Services.GetRequiredService<Npgsql.NpgsqlDataSource>();
+        var id = Guid.CreateVersion7();
+        var now = kit.App.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+        await using (var cmd = db.CreateCommand("insert into leases (id, app, person, reason, started_at, until) values ($1, 'files', 'Ines', 'x', $2, $3)"))
+        {
+            cmd.Parameters.AddWithValue(id); cmd.Parameters.AddWithValue(now.AddMinutes(-5)); cmd.Parameters.AddWithValue(now.AddMinutes(30));
+            await cmd.ExecuteNonQueryAsync();
+        }
+        var action = $"{NasRulesPage.Address}?lease={id}";
+        var html = await (await kit.Client.SendAsync(kit.Get(NasRulesPage.Address, admin.Token))).Content.ReadAsStringAsync();
+        Assert.Contains($"action=\"{action}\"", html);          // the row's own form, no script and no question in between
+
+        var done = await kit.PostAsync(action, admin.Token, NasRulesPage.Address, ("do", "end"));
+        Assert.StartsWith(NasRulesPage.Address, done.Headers.Location?.ToString());
+        Assert.Equal("released", await db.ScalarAsync<string>("select end_reason from leases where id = '" + id + "'", default));
+
+        // the lease is over now (the rules page has no lease row left, so the token comes from another form): the same post leads back and says nothing
+        var again = await kit.PostAsync(action, admin.Token, NasWindowsPage.Address, ("do", "end"));
+        Assert.StartsWith(NasRulesPage.Address, again.Headers.Location?.ToString());
+        Assert.Equal(1, await db.ScalarAsync<int>("select count(*)::int from events where kind = 'lease' and detail = 'ended'", default));
+    }
+
+    [Fact]
     public async Task The_plan_holds_at_most_twelve_windows()
     {
         await using var kit = await AppKit.StartAsync(background: false);

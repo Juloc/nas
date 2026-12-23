@@ -47,7 +47,6 @@
 /settings/nas/rules
 /settings/nas/rules/new
 /settings/nas/rules/files
-/settings/nas/leases/{{select id from leases where ended_at is null order by until limit 1}}/end
 /settings/nas/history
 /settings/nas/history?show=refused
 /settings/nas/history?after={{select id from events order by id desc offset 24 limit 1}}

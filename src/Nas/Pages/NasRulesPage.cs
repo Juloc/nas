@@ -9,14 +9,16 @@ namespace Nas;
 
 /// <summary>
 /// The area "Zugriffe": which app may wake the NAS how (the rules: ask or auto, every N minutes, hours, lease minutes and maximum), each edited in a dialog and a new app added by name, and under it the leases that are live now,
-/// each with a button "Beenden" that asks first. Only base's standard parts; an administrator only.
+/// each with a button "Beenden" that ends it at once (a small form that posts here, so it works without script). Only base's standard parts; an administrator only.
 /// </summary>
-[Page(Address, BasePermissions.Settings)]
-public sealed class NasRulesPage(ReadNasAccess read) : Page
+[Page(Address, BasePermissions.Settings, MaxBody = 4096)]
+public sealed class NasRulesPage(ReadNasAccess read, EndNasLeaseFromSettings end) : Page
 {
     public const string Address = "/settings/nas/rules";
     public const string NewAddress = Address + "/new";
-    public const string LeasesAddress = "/settings/nas/leases";
+    /// <summary>The field <c>do</c> of the post that ends a lease; the lease's id stands in the address (<c>?lease=</c>), the one shape the row's button and the row's menu share.</summary>
+    private const string EndStep = "end";
+    private const string EndAddress = Address + "?lease=";
 
     private AccessView _view = null!;
 
@@ -51,6 +53,15 @@ public sealed class NasRulesPage(ReadNasAccess read) : Page
         _view = r.Value;
     }
 
+    public override async ValueTask<PageResult> Post(PageContext c, FormData form)
+    {
+        if (form.Get("do") != EndStep || !Guid.TryParse(c.QueryOnce("lease"), out var id)) return PageResult.Fail(Error.Invalid("invalid", "This page takes no such step."));
+        var done = await c.Run(end, id);
+        if (done.Ok) return PageResult.Redirect(Address, "hint.nas_lease_ended");
+        // a lease that is gone or has ended already: nothing to say, the list shows the truth
+        return done.Error!.Kind is ErrorKind.NotFound or ErrorKind.Conflict ? PageResult.Redirect(Address) : PageResult.Fail(done.Error);
+    }
+
     public override void Define(PageBody page)
     {
         page.Title("nas.rules_title").Sub("nas.rules_intro").Layout("narrow stack").Back("/settings");
@@ -65,9 +76,9 @@ public sealed class NasRulesPage(ReadNasAccess read) : Page
         page.Add(new Card("nas.leases", new Table<Lease>(_view.Leases, LeaseColumns, "nas.lease.empty")
         {
             LabelKey = "nas.leases",
-            RowMenu = new TableMenu<Lease>(static l => l.Id, MenuItem.Link("nas.lease.end", LeasesAddress + "/" + TableMenu<Lease>.IdMark + "/end", Ic.X, danger: true)) { PhoneOnly = true },
+            RowMenu = new TableMenu<Lease>(static l => l.Id, MenuItem.Post("nas.lease.end", EndAddress + TableMenu<Lease>.IdMark, Ic.X, true, ("do", EndStep))) { PhoneOnly = true },
             Empty = new EmptyState(Ic.Clock, "nas.lease.empty"),
-            Actions = static (ref Html h, Lease l) => RowAction.Link(ref h, LeasesAddress + "/", l.Id, "/end", "nas.lease.end", Ic.X, RowKind.Danger),
+            Actions = static (ref Html h, Lease l) => RowAction.Post(ref h, EndAddress, l.Id, "", "nas.lease.end", Ic.X, RowKind.Danger, "do", EndStep, Address),
         }));
     }
 }
@@ -127,32 +138,4 @@ public sealed class NasRuleNewPage(ReadNasRule readOne, SaveNasRule save) : NasR
 public sealed class NasRuleEditPage(ReadNasRule readOne, SaveNasRule save) : NasRuleFormPage(readOne, save)
 {
     protected override string? AppOf(PageContext c) => c.Route("app") ?? "";
-}
-
-/// <summary>The question before a live lease is ended from the settings (DIALOG-01): the NAS may then go to sleep when nothing else keeps it awake.</summary>
-[Page(NasRulesPage.LeasesAddress + "/{id:guid}/end", BasePermissions.Settings, MaxBody = 4096)]
-public sealed class NasLeaseEndPage(ReadNasAccess read, EndNasLeaseFromSettings end) : Page
-{
-    private Lease? _lease;
-
-    private static Guid IdOf(PageContext c) => c.RouteGuid("id") ?? Guid.Empty;
-
-    public override async ValueTask Load(PageContext c)
-    {
-        var r = await c.Run(read, default);
-        if (!r.Ok) { c.Fail(r.Error!); return; }
-        _lease = r.Value.Leases.FirstOrDefault(l => l.Id == IdOf(c));
-        if (_lease is null) c.Fail(Error.NotFound("lease_not_found", "No such lease."));
-    }
-
-    public override async ValueTask<PageResult> Post(PageContext c, FormData form)
-    {
-        var done = await c.Run(end, IdOf(c));
-        return done.Ok ? PageResult.Redirect(NasRulesPage.Address, "hint.nas_lease_ended") : done.Error!.Kind is ErrorKind.NotFound or ErrorKind.Conflict ? PageResult.Redirect(NasRulesPage.Address) : PageResult.Again(done.Error);
-    }
-
-    public override void Define(PageBody page) =>
-        page.Title("nas.lease.end").AddDialog(new ConfirmDialog("nas.lease.end",
-            [new Muted(new El(Tag.Strong, new Text(_lease?.App ?? ""))), new Muted(new Text(_lease?.Person ?? "")), new Muted("nas.lease.end_text")],
-            "nas.lease.end", $"{NasRulesPage.LeasesAddress}/{_lease?.Id}/end", NasRulesPage.Address, icon: Ic.X, problem: Form.Problem));
 }

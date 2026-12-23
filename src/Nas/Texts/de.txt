@@ -182,7 +182,6 @@ nas.lease.person = Person
 nas.lease.reason = Grund
 nas.lease.until = Bis
 nas.lease.end = Beenden
-nas.lease.end_text = Die Frist endet sofort. Das NAS darf schlafen, wenn nichts anderes es wach hält.
 nas.lease.empty = Keine Frist läuft
 nas.history_title = Verlauf
 nas.history_intro = Das Neueste steht oben.

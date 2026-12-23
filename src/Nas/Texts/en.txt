@@ -182,7 +182,6 @@ nas.lease.person = Person
 nas.lease.reason = Reason
 nas.lease.until = Until
 nas.lease.end = End
-nas.lease.end_text = The lease ends at once. The NAS may sleep when nothing else keeps it awake.
 nas.lease.empty = No lease is running
 nas.history_title = History
 nas.history_intro = The newest is at the top.
