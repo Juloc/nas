@@ -451,14 +451,6 @@ public class LeaseDoorTests
         Assert.Contains("too_soon", again.Text);
         Assert.Single(k.Waker.Sent);
 
-        // an awake NAS gives the lease at once, for the minutes asked, two hours at most
-        k.Tcp.Up = true;
-        k.Clock.Advance(TimeSpan.FromMinutes(5));          // the first wake is no longer under way
-        var hold = await k.CallAsync("nas_wake", new { reason = "a long read", minutes = 600 });
-        Assert.False(hold.Error, hold.Text);
-        Assert.Equal(k.Clock.GetUtcNow().AddMinutes(120), await k.ScalarAsync<DateTimeOffset>("select max(until) from leases"));
-        Assert.Single(k.Waker.Sent);
-
         // the undo is the release; it ends only the AI's own lease, and twice is an error, never "ok" for nothing
         var id = answer.GetProperty("id").GetString();
         await k.SqlAsync($"insert into freed_tools (user_id, tool, mode, freed_at) values ('{owner.Id}', 'nas_release', 'free', now())");
@@ -469,6 +461,14 @@ public class LeaseDoorTests
         var foreign = await k.CallAsync("nas_release", new { id = Guid.NewGuid() });
         Assert.True(foreign.Error);
         Assert.Contains("lease_not_found", foreign.Text);
+
+        // an awake NAS gives the lease at once, for the minutes asked, two hours at most
+        k.Tcp.Up = true;
+        k.Clock.Advance(TimeSpan.FromMinutes(5));          // the first wake is no longer under way
+        var hold = await k.CallAsync("nas_wake", new { reason = "a long read", minutes = 600 });
+        Assert.False(hold.Error, hold.Text);
+        Assert.Equal(k.Clock.GetUtcNow().AddMinutes(120), await k.ScalarAsync<DateTimeOffset>("select max(until) from leases"));
+        Assert.Single(k.Waker.Sent);
     }
 }
 

@@ -206,7 +206,7 @@ public class PlanTests
         var db = kit.App.Services.GetRequiredService<Npgsql.NpgsqlDataSource>();
         const string rule = "select kind || '|' || wake_every_min || '|' || hours_from || '|' || hours_to || '|' || lease_minutes || '|' || lease_max from rules where app = 'ai'";
         var before = await db.ScalarAsync<string>(rule, default);
-        var row = new RuleRow("ai", "auto", 60, 420, 1380, 10, 15);
+        var row = new RuleRow("ai", "auto", 60, 0, 0, 10, 120);
         var delete = kit.App.Services.GetRequiredService<NasDeleteRule>();
         Assert.True((await RunAs(kit, admin.Token, delete, new NasRuleName("ai"))).Result.Ok);
         Assert.Equal(0, await db.ScalarAsync<int>("select count(*)::int from rules where app = 'ai'", default));
