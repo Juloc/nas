@@ -307,3 +307,22 @@ nas.notice.stayed.body = Awake for more than 12 hours: {why}.
 nas.notice.stayed.devices = Devices: {n}
 nas.notice.backup.title = Backup target failed
 nas.notice.backup.body = The backup target on the NAS could not be made or renewed. The history says why.
+
+# widget
+nas.widget.asleep = Asleep
+nas.widget.waking = Waking
+nas.widget.awake = Awake
+nas.widget.unknown = Unknown
+nas.widget.until = until
+nas.widget.next = Window from
+nas.widget.window = Window
+nas.widget.care = Care window
+nas.widget.stay = staying up
+nas.widget.lease = Lease
+nas.widget.soon = Sleeps soon
+nas.widget.sent = Wake signal sent
+nas.widget.no_look = No recent look
+nas.widget.automatics_off = Automatics are off
+nas.widget.wake = Wake
+nas.widget.no_waker = No waker set up
+nas.widget.failed = Waking failed

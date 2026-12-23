@@ -92,6 +92,17 @@ public sealed class NasStore(SecretBox box)
     /// <summary>The same read on the request's read connection (a read service of the status door and the tool door).</summary>
     public static Task<List<WindowRow>> ReadWindowsAsync(SqlScope sql, CancellationToken ct) => sql.QueryAsync(WindowsSql, WindowOf, ct).AsTask();
 
+    /// <summary>The settings, the weekly plan and the leases that are not ended, in one trip (what the widget shows).</summary>
+    public static async Task<(NasConfig Config, List<WindowRow> Windows, List<Lease> Live)> ReadStateAsync(SqlScope sql, CancellationToken ct)
+    {
+        var batch = sql.Batch();
+        var config = batch.Add($"select {NasConfig.Columns} from nas where id = 1", NasConfig.From);
+        var windows = batch.Add(WindowsSql, WindowOf);
+        var leases = batch.Add($"select {LeaseColumns} from leases where ended_at is null", LeaseOf);
+        await batch.RunAsync(ct);
+        return (config.Items[0], windows.Items, [.. leases.Items.Select(l => l.Lease)]);
+    }
+
     public static async Task<NasConfig> ReadConfigAsync(SqlScope sql, CancellationToken ct) =>
         (await sql.QueryAsync($"select {NasConfig.Columns} from nas where id = 1", NasConfig.From, ct))[0];
 

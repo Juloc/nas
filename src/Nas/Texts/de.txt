@@ -307,3 +307,22 @@ nas.notice.stayed.body = Seit über 12 Stunden wach: {why}.
 nas.notice.stayed.devices = Geräte: {n}
 nas.notice.backup.title = Sicherungsziel fehlgeschlagen
 nas.notice.backup.body = Das Sicherungsziel auf dem NAS ließ sich nicht anlegen oder erneuern. Woran es lag, steht im Verlauf.
+
+# Kachel
+nas.widget.asleep = Schläft
+nas.widget.waking = Wacht auf
+nas.widget.awake = Wach
+nas.widget.unknown = Unbekannt
+nas.widget.until = bis
+nas.widget.next = Zeitfenster ab
+nas.widget.window = Zeitfenster
+nas.widget.care = Pflegefenster
+nas.widget.stay = länger wach
+nas.widget.lease = Frist
+nas.widget.soon = Schläft bald
+nas.widget.sent = Wecksignal gesendet
+nas.widget.no_look = Kein aktueller Stand
+nas.widget.automatics_off = Automatik ist aus
+nas.widget.wake = Aufwecken
+nas.widget.no_waker = Kein Wecker eingerichtet
+nas.widget.failed = Wecken ging nicht
