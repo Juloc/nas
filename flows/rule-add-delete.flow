@@ -1,0 +1,16 @@
+# A rule is added from the bar, opened by its name, deleted from its dialog (the same way on a phone and a wide screen) and gone.
+open /settings/nas/rules
+press Add an app
+fill App = flow-${run}
+press Save
+expect text Rule saved.
+expect text flow-${run}
+press flow-${run}
+expect text Change the rule
+press Delete
+expect text Delete the rule
+press Delete
+expect text Rule deleted.
+open /settings/nas/rules
+expect text Rules
+expect no text flow-${run}
