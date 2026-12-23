@@ -4,7 +4,7 @@ using Base.Service;
 namespace Nas;
 
 /// <summary>What one round of the loop needs from the database: the settings, the plan, the leases that are not ended. The account's password is already opened in <see cref="Connection"/> (null: no account or no password).</summary>
-public sealed record CycleSnapshot(NasConfig Config, NasConnection? Connection, IReadOnlyList<WindowRow> Windows, IReadOnlyList<Lease> LiveLeases);
+public sealed record CycleSnapshot(NasConfig Config, NasConnection? Connection, IReadOnlyList<WindowRow> Windows, IReadOnlyList<Lease> LiveLeases, DateTimeOffset? StuckSince = null);
 
 /// <summary>The loop's door to the database, as an interface so a test runs a round without one.</summary>
 public interface ICycleStore
@@ -14,6 +14,8 @@ public interface ICycleStore
     Task SaveStateAsync(DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, IReadOnlyList<ConnectionFact> awakeBy, CancellationToken ct);
     /// <summary>The wake that was watched is over (the NAS answered, or the time ran out): forgets it, and when the NAS came up after <paramref name="observedSeconds"/> keeps that in the average for "readyInSeconds".</summary>
     Task ClearWakeAsync(int? observedSeconds, CancellationToken ct);
+    /// <summary>Since when nothing but trouble has held the NAS awake (null: it is not).</summary>
+    Task SaveStuckAsync(DateTimeOffset? since, CancellationToken ct);
     Task EndLeaseAsync(Guid id, DateTimeOffset at, string reason, CancellationToken ct);
     Task AddEventAsync(DateTimeOffset at, string kind, string app, string person, string detail, CancellationToken ct);
 }
@@ -26,7 +28,7 @@ public sealed record CycleResult(string Code, SleepVerdict? Verdict = null);
 /// are off, or without an account, nothing at all is sent to the NAS. Every doubt keeps the NAS awake. A wake that was sent (PLAN 5) is watched here: the NAS counts as waking until both ports answer, the minimum awake time starts then, and after
 /// <see cref="WakeGiveUp"/> without an answer the round says so in the history and lets go. Events carry codes, never a password and never text of the NAS.
 /// </summary>
-public sealed class NasCycle(ICycleStore store, NasAdapters adapters, TimeProvider clock, Func<TimeZoneInfo> zone)
+public sealed class NasCycle(ICycleStore store, NasAdapters adapters, TimeProvider clock, Func<TimeZoneInfo> zone, NasNotices? notices = null)
 {
     public const string Off = "off", Down = "down", Waking = "waking", Stayed = "awake", Slept = "slept", Rechecked = "recheck_stayed", SleepFailed = "sleep_failed";
 
@@ -42,6 +44,7 @@ public sealed class NasCycle(ICycleStore store, NasAdapters adapters, TimeProvid
         if (!cfg.Automatics || snap.Connection is null)
         {
             if (cfg.WakeSentAt is not null) await store.ClearWakeAsync(null, ct);          // nothing is watched while the app is not to contact the NAS
+            if (snap.StuckSince is not null) await store.SaveStuckAsync(null, ct);
             return new CycleResult(Off);
         }
 
@@ -50,10 +53,13 @@ public sealed class NasCycle(ICycleStore store, NasAdapters adapters, TimeProvid
         if (!probe.Reachable)
         {
             await store.SaveStateAsync(null, cfg.LastActiveAt, now, null, "", [], ct);
+            if (snap.StuckSince is not null) await store.SaveStuckAsync(null, ct);
+            if (cfg.AwakeSince is not null && notices is not null) await notices.SleptAsync(ct);          // it was up and is not any more
             if (cfg.WakeSentAt is not { } sent) return new CycleResult(Down);
             if (now - sent < WakeGiveUp) return new CycleResult(Waking);
             await store.AddEventAsync(now, "wake", cfg.WakeApp, cfg.WakePerson, "timeout", ct);
             await store.ClearWakeAsync(null, ct);
+            if (notices is not null) await notices.WakeFailedAsync(noAnswer: true, ct);
             return new CycleResult(Down);
         }
         if (cfg.WakeSentAt is { } woken)
@@ -72,6 +78,7 @@ public sealed class NasCycle(ICycleStore store, NasAdapters adapters, TimeProvid
 
         var verdict = Decide(snap, probe.Reachable, read.Ok ? read.Value : null, awakeSince, cfg.LastActiveAt, now);
         await store.SaveStateAsync(awakeSince, verdict.LastActiveAt, now, read.Ok ? null : read.Error!.Code, Reasons(verdict), verdict.AwakeBy, ct);
+        await WatchStuckAsync(snap, verdict, now, ct);
         if (verdict.Action != SleepAction.Sleep) return new CycleResult(Stayed, verdict);
 
         // right before: everything is read again, with a fresh plan and fresh leases, and must say "sleep" a second time
@@ -97,7 +104,18 @@ public sealed class NasCycle(ICycleStore store, NasAdapters adapters, TimeProvid
         }
         await store.AddEventAsync(now, "sleep", "", "", "ok", ct);
         await store.SaveStateAsync(null, null, now, null, "", [], ct);
+        if (notices is not null) await notices.SleptAsync(ct);
         return new CycleResult(Slept, again);
+    }
+
+    // how long nothing but trouble has held the NAS awake; a pause in the rounds (the server was off) starts the run anew, because nobody looked
+    private async Task WatchStuckAsync(CycleSnapshot snap, SleepVerdict verdict, DateTimeOffset now, CancellationToken ct)
+    {
+        var before = snap.Config.LastProbeAt is { } probed && now - probed > StatusView.StaleAfter ? null : snap.StuckSince;
+        var since = NoticeRules.StuckSince(before, verdict, now);
+        if (since != snap.StuckSince) await store.SaveStuckAsync(since, ct);
+        if (notices is not null && since is not null && NoticeRules.StuckTooLong(since, now) && NoticeRules.Named(verdict) is { Count: > 0 } named)
+            await notices.StayedAwakeAsync(named, verdict.AwakeBy.Select(c => c.Client).Distinct().Count(), ct);
     }
 
     // the codes of the reasons to stay awake, kept for the status door (it never asks the NAS); empty while the NAS may sleep

@@ -297,3 +297,13 @@ aitool.nas_save_place.title = Ort des NAS ändern
 aitool.nas_save_place.text = Die KI ändert Adresse, Freigaben und Weckziel des NAS, also wohin der Verkehr geht.
 aitool.nas_set_wol_target.title = Weckziel erneut senden
 aitool.nas_set_wol_target.text = Die KI teilt dem JulOS-Agenten das Weckziel des NAS erneut mit.
+
+# Mitteilungen an die Administratoren
+nas.notice.wake.title = NAS ließ sich nicht wecken
+nas.notice.wake.send = Das Wecksignal ging nicht raus. Woran es lag, steht im Verlauf.
+nas.notice.wake.answer = Das NAS hat auf das Wecksignal nicht geantwortet. Prüfe Strom und Netzwerk.
+nas.notice.stayed.title = Das NAS schläft nicht
+nas.notice.stayed.body = Seit über 12 Stunden wach: {why}.
+nas.notice.stayed.devices = Geräte: {n}
+nas.notice.backup.title = Sicherungsziel fehlgeschlagen
+nas.notice.backup.body = Das Sicherungsziel auf dem NAS ließ sich nicht anlegen oder erneuern. Woran es lag, steht im Verlauf.

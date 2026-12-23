@@ -69,9 +69,12 @@ public static class NasHost
         builder.Services.TryAddSingleton(_ => JulosHttp.Create());
         builder.Services.TryAddSingleton<IJulosHosts, JulosHosts>();          // TryAdd: a test registers its own before
         builder.Services.TryAddSingleton<IWaker, JulosAgentWaker>();      // asks the JulOS host agent through the hub; without the hub, the machine, the person or the target it wakes nothing and says "kein Wecker eingerichtet"
-        builder.Services.AddSingleton(sp => new NasCycle(sp.GetRequiredService<ICycleStore>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default));
+        builder.Services.AddSingleton<INoticeStore, PgNoticeStore>();
+        builder.Services.TryAddSingleton<INoticeSender, BellNoticeSender>();          // TryAdd: a test registers its own before
+        builder.Services.AddSingleton<NasNotices>();
+        builder.Services.AddSingleton(sp => new NasCycle(sp.GetRequiredService<ICycleStore>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default, sp.GetRequiredService<NasNotices>()));
         builder.Services.AddSingleton<WakeSignal>();
-        builder.Services.AddSingleton(sp => new LeaseDesk(sp.GetRequiredService<Npgsql.NpgsqlDataSource>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<IWaker>(), sp.GetRequiredService<WakeSignal>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default));
+        builder.Services.AddSingleton(sp => new LeaseDesk(sp.GetRequiredService<Npgsql.NpgsqlDataSource>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<IWaker>(), sp.GetRequiredService<WakeSignal>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default, sp.GetRequiredService<NasNotices>()));
         builder.Services.TryAddSingleton<IHostKeyReader, SshNetHostKeyReader>();          // reads the NAS's SSH host key for the backup target (decision 27); a test registers a fake before
         builder.Services.AddSingleton<BackupDesk>();
         builder.Services.AddHostedService<NasLoop>();

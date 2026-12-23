@@ -13,7 +13,7 @@ public sealed class PgCycleStore(NpgsqlDataSource db, NasStore store) : ICycleSt
             var cfg = await NasStore.ReadConfigAsync(t, ct);
             // the password is opened only while the automatics are on: with them off nothing here touches it
             var connection = cfg.Automatics ? await store.OpenConnectionAsync(t, cfg, ct) : null;
-            return new CycleSnapshot(cfg, connection, await NasStore.ReadWindowsAsync(t, ct), await NasStore.ReadLiveLeasesAsync(t, ct));
+            return new CycleSnapshot(cfg, connection, await NasStore.ReadWindowsAsync(t, ct), await NasStore.ReadLiveLeasesAsync(t, ct), await NasStore.ReadStuckSinceAsync(t, ct));
         }, ct);
 
     public Task SaveFactsAsync(DateTimeOffset at, NasFacts facts, CancellationToken ct) => Write(t => NasStore.SaveFactsAsync(t, at, facts, ct).AsTask(), ct);
@@ -22,6 +22,8 @@ public sealed class PgCycleStore(NpgsqlDataSource db, NasStore store) : ICycleSt
         Write(t => NasStore.SaveStateAsync(t, awakeSince, lastActiveAt, probedAt, lastError, reasons, awakeBy, ct).AsTask(), ct);
 
     public Task ClearWakeAsync(int? observedSeconds, CancellationToken ct) => Write(t => NasStore.ClearWakeAsync(t, observedSeconds, ct).AsTask(), ct);
+
+    public Task SaveStuckAsync(DateTimeOffset? since, CancellationToken ct) => Write(t => NasStore.SaveStuckAsync(t, since, ct).AsTask(), ct);
 
     public Task EndLeaseAsync(Guid id, DateTimeOffset at, string reason, CancellationToken ct) => Write(t => NasStore.EndLeaseAsync(t, id, at, reason, ct).AsTask(), ct);
 

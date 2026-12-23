@@ -297,3 +297,13 @@ aitool.nas_save_place.title = Change the NAS's place
 aitool.nas_save_place.text = The AI changes the address, shares and wake target of the NAS, that is, where traffic goes.
 aitool.nas_set_wol_target.title = Send the wake target again
 aitool.nas_set_wol_target.text = The AI tells the JulOS agent the wake target of the NAS again.
+
+# notices to the administrators
+nas.notice.wake.title = The NAS could not be woken
+nas.notice.wake.send = The wake signal did not go out. The history says why.
+nas.notice.wake.answer = The NAS did not answer the wake signal. Check power and network.
+nas.notice.stayed.title = The NAS does not sleep
+nas.notice.stayed.body = Awake for more than 12 hours: {why}.
+nas.notice.stayed.devices = Devices: {n}
+nas.notice.backup.title = Backup target failed
+nas.notice.backup.body = The backup target on the NAS could not be made or renewed. The history says why.

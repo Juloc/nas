@@ -3,7 +3,7 @@ using Base.Core;
 namespace Nas.Tests;
 
 /// <summary>One round of the loop against a fake DSM and an in-memory store: nothing is sent while it is off, every doubt keeps the NAS awake, the shutdown is checked twice, and nothing private reaches the history.</summary>
-public class NasCycleTests
+public partial class NasCycleTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 14, 12, 0, 0, TimeSpan.Zero);     // a Monday noon
 
@@ -16,11 +16,13 @@ public class NasCycleTests
         public (DateTimeOffset? AwakeSince, DateTimeOffset? LastActive, string? Error, string Reasons)? State;
         public IReadOnlyList<ConnectionFact>? AwakeBy;
         public List<int?> WakesCleared { get; } = [];
+        public List<DateTimeOffset?> Stuck { get; } = [];
 
         public Task<CycleSnapshot> LoadAsync(CancellationToken ct) => Task.FromResult(snapshot(Loads++));
         public Task SaveFactsAsync(DateTimeOffset at, NasFacts facts, CancellationToken ct) { SavedFacts = facts; return Task.CompletedTask; }
         public Task SaveStateAsync(DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, IReadOnlyList<ConnectionFact> awakeBy, CancellationToken ct) { State = (awakeSince, lastActiveAt, lastError, reasons); AwakeBy = awakeBy; return Task.CompletedTask; }
         public Task ClearWakeAsync(int? observedSeconds, CancellationToken ct) { WakesCleared.Add(observedSeconds); return Task.CompletedTask; }
+        public Task SaveStuckAsync(DateTimeOffset? since, CancellationToken ct) { Stuck.Add(since); return Task.CompletedTask; }
         public Task EndLeaseAsync(Guid id, DateTimeOffset at, string reason, CancellationToken ct) { Ended.Add(reason); return Task.CompletedTask; }
         public Task AddEventAsync(DateTimeOffset at, string kind, string app, string person, string detail, CancellationToken ct) { Events.Add((kind, app, detail)); return Task.CompletedTask; }
     }

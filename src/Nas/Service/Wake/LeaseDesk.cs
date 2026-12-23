@@ -22,7 +22,7 @@ public sealed record LeaseEnd(string App, Guid? Owner, Guid Id, bool Strict = fa
 /// Rules: the verdict is <see cref="Rates.Check"/> over the app's row in <c>rules</c> (an app without a row is not allowed); a wake is sent only when the NAS is off by a probe and not already waking, and only when the verdict allows it;
 /// a lease belongs to the app and the connection that made it, and no other can renew or end it; every outcome, a refusal too, is a line of the history with app, person and reason, never a key or a text of the other side.
 /// </summary>
-public sealed class LeaseDesk(NpgsqlDataSource db, NasAdapters adapters, IWaker waker, WakeSignal signal, TimeProvider clock, Func<TimeZoneInfo> zone)
+public sealed class LeaseDesk(NpgsqlDataSource db, NasAdapters adapters, IWaker waker, WakeSignal signal, TimeProvider clock, Func<TimeZoneInfo> zone, NasNotices? notices = null)
 {
     /// <summary>The most leases of one app that may be live at once (a caller that renews does not need more; this stops a loop that asks again and again).</summary>
     public const int MaxLive = 20;
@@ -67,6 +67,7 @@ public sealed class LeaseDesk(NpgsqlDataSource db, NasAdapters adapters, IWaker 
             if (!sentOk.Ok)
             {
                 await WriteAsync(now, "wake", r.App, r.Person, "failed:" + sentOk.Error!.Code, ct);
+                if (notices is not null) await notices.WakeFailedAsync(noAnswer: false, ct);
                 return sentOk.Error;
             }
         }

@@ -17,7 +17,7 @@ public sealed record BackupAnswer(string Host, int Port, string User, string Fol
 /// One request at a time (a lock in this process). Order: the NAS must be up by a probe (else <see cref="NasErrors.Asleep"/>, and the caller takes a wake lease first); a new password; the adapter makes or renews the target and writes the
 /// names down before its first change; the host key is read; the row and a line of the history (app, made or renewed, never a secret) are saved. The password is a local value that goes into the adapter's POST body and into the answer, nowhere else.
 /// </summary>
-public sealed class BackupDesk(NpgsqlDataSource db, NasStore store, NasAdapters adapters, IHostKeyReader keys, TimeProvider clock)
+public sealed class BackupDesk(NpgsqlDataSource db, NasStore store, NasAdapters adapters, IHostKeyReader keys, TimeProvider clock, NasNotices notices)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -69,6 +69,8 @@ public sealed class BackupDesk(NpgsqlDataSource db, NasStore store, NasAdapters 
     private async Task<Result<BackupAnswer>> RefuseAsync(string app, Error error, CancellationToken ct)
     {
         await db.InTransactionAsync(async (conn, tx) => await NasStore.AddEventAsync(SqlTx.Over(conn, tx), clock.GetUtcNow(), "refused", app, "", Detail(error), ct), ct);
+        // a NAS that is asleep is no failure: the caller takes a wake lease and asks again
+        if (error.Code != NasErrors.Asleep) await notices.BackupFailedAsync(ct);
         return error;
     }
 

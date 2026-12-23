@@ -58,6 +58,11 @@ public sealed class NasStore(SecretBox box)
     public static ValueTask<int> SaveStateAsync(SqlTx tx, DateTimeOffset? awakeSince, DateTimeOffset? lastActiveAt, DateTimeOffset probedAt, string? lastError, string reasons, IReadOnlyList<ConnectionFact> awakeBy, CancellationToken ct) =>
         tx.ExecAsync("update nas set awake_since = $1, last_active_at = $2, last_probe_at = $3, last_error = $4, last_reasons = $5, awake_by = $6::jsonb where id = 1", ct, awakeSince, lastActiveAt, probedAt, lastError, reasons, System.Text.Json.JsonSerializer.Serialize(awakeBy));
 
+    public static async Task<DateTimeOffset?> ReadStuckSinceAsync(SqlTx tx, CancellationToken ct) =>
+        (await tx.QueryAsync("select stuck_since from nas where id = 1", static r => r.IsDBNull(0) ? (DateTimeOffset?)null : r.GetFieldValue<DateTimeOffset>(0), ct))[0];
+
+    public static ValueTask<int> SaveStuckAsync(SqlTx tx, DateTimeOffset? since, CancellationToken ct) => tx.ExecAsync("update nas set stuck_since = $1 where id = 1", ct, since);
+
     /// <summary>The watched wake is over. After a wake that took <paramref name="observedSeconds"/> the average for "readyInSeconds" moves a quarter of the way there (10 s to 15 min).</summary>
     public static ValueTask<int> ClearWakeAsync(SqlTx tx, int? observedSeconds, CancellationToken ct) =>
         tx.ExecAsync("update nas set wake_sent_at = null, wake_app = '', wake_person = '', typical_wake_seconds = case when $1::int is null then typical_wake_seconds else least(900, greatest(10, (typical_wake_seconds * 3 + $1::int) / 4)) end where id = 1", ct, observedSeconds);
