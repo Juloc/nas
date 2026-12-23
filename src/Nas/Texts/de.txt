@@ -39,6 +39,7 @@ nas.automatics_label = NAS automatisch schlafen legen
 nas.automatics_hint = Aus: Die App fragt das NAS nie und legt es nie schlafen. An: Alle 2 Minuten prüfen, außerhalb der Zeitfenster schlafen legen.
 
 hint.nas_saved = NAS gespeichert.
+nas.automatics_needs = Einschalten geht erst, wenn Adresse, Kontoname und Passwort gespeichert sind.
 hint.nas_automatics_saved = Automatik gespeichert.
 
 err.nas.unreachable = Das NAS antwortet nicht. Strom und Netzwerk prüfen, Adresse und Port kontrollieren.

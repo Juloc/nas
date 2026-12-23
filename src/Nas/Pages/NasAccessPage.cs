@@ -76,8 +76,10 @@ public sealed class NasAccessPage(ReadNasSettings read, SaveNasAccess saveAccess
                 PlanPageParts.Actions(new Button("nas.save_check") { IconName = Ic.Check })) { Id = access, Confirms = SaveNasAccess.Purpose }));
 
         page.Add(new Card("nas.automatics",
-            new Form(Address,
+            new Form(Address, [
                 new HiddenField("do", "automatics"),
-                new FormSwitch("automatics", "nas.automatics_label", Form, _cfg.Automatics, "nas.automatics_hint")) { Id = auto, Autosave = true }));
+                new FormSwitch("automatics", "nas.automatics_label", Form, _cfg.Automatics, "nas.automatics_hint"),
+                // the switch saves at once and a refused save says only that it was not saved: the reason stands here before anybody tries
+                .. _cfg.CanContact || _cfg.Automatics ? (IComponent[])[] : [new Notice("", new T("nas.automatics_needs"))]]) { Id = auto, Autosave = true }));
     }
 }

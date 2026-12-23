@@ -1,9 +1,8 @@
-# The switch and the care window save by themselves, without a button. The history is read last, so a save that is still on its way has arrived.
+# The care window saves by itself, without a button; the history is read last, so a save that is still on its way has arrived.
+# The made-up NAS has no password, so the switch of the automatics says why it cannot be turned on.
 open /settings/nas/windows
 fill Care window from = 02:30
 open /settings/nas/access
-fill Put the NAS to sleep automatically* = yes
-open /settings/nas
+expect text It can be turned on once the address, the account name and the password are saved.
 open /settings/nas/history
 expect text Care window saved
-expect text Automatics turned on

@@ -39,6 +39,7 @@ nas.automatics_label = Put the NAS to sleep automatically
 nas.automatics_hint = Off: the app never asks the NAS and never puts it to sleep. On: it checks every 2 minutes and puts the NAS to sleep outside the time windows.
 
 hint.nas_saved = NAS saved.
+nas.automatics_needs = It can be turned on once the address, the account name and the password are saved.
 hint.nas_automatics_saved = Automatics saved.
 
 err.nas.unreachable = The NAS does not answer. Check power and network, the address and the port.
