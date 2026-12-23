@@ -73,7 +73,11 @@ public sealed class NasRulesPage(ReadNasAccess read, EndNasLeaseFromSettings end
         {
             LabelKey = "nas.rules",
             Empty = new EmptyState(Ic.Key, "nas.rule.empty", null, NewAddress, "nas.rule.add"),
-            Actions = static (ref Html h, RuleRow r) => RowAction.Link(ref h, Address + "/", r.App, "", "common.edit", Ic.Edit),
+            Actions = static (ref Html h, RuleRow r) =>
+            {
+                RowAction.Link(ref h, Address + "/", r.App, "", "common.edit", Ic.Edit);
+                RowAction.Link(ref h, Address + "/", r.App, "/delete", "common.delete", Ic.Trash, RowKind.Danger);
+            },
         }));
         page.Add(new Card("nas.leases", new Table<Lease>(_view.Leases, LeaseColumns, "nas.lease.empty")
         {
@@ -124,7 +128,9 @@ public abstract class NasRuleFormPage(ReadNasRule readOne, SaveNasRule save) : P
         var titleKey = r is null ? "nas.rule.add" : "nas.rule.edit";
         page.Title(titleKey).AddDialog(new DialogCard(titleKey, NasRulesPage.Address,
             [new ProblemNotice(Form.Problem), new Form(r is null ? NasRulesPage.NewAddress : $"{NasRulesPage.Address}/{r.App}", [.. fields]) { Id = id }],
-            [], [new LinkButton(NasRulesPage.Address, "common.cancel", ButtonKind.Quiet) { IconName = Ic.X }, new Button("common.save") { FormId = id, IconName = Ic.Check }]));
+            // deleting stands here too: a phone's row has no menu (the base's menu takes a Guid, a rule's key is its app name)
+            r is null ? [] : [new LinkButton($"{NasRulesPage.Address}/{r.App}/delete", "common.delete", ButtonKind.QuietDanger) { IconName = Ic.Trash }],
+            [new LinkButton(NasRulesPage.Address, "common.cancel", ButtonKind.Quiet) { IconName = Ic.X }, new Button("common.save") { FormId = id, IconName = Ic.Check }]));
     }
 
     private static string N(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -140,4 +146,31 @@ public sealed class NasRuleNewPage(ReadNasRule readOne, SaveNasRule save) : NasR
 public sealed class NasRuleEditPage(ReadNasRule readOne, SaveNasRule save) : NasRuleFormPage(readOne, save)
 {
     protected override string? AppOf(PageContext c) => c.Route("app") ?? "";
+}
+
+/// <summary>The question before a rule is deleted (DIALOG-01).</summary>
+[Page(NasRulesPage.Address + "/{app}/delete", BasePermissions.Settings, MaxBody = 4096)]
+public sealed class NasRuleDeletePage(ReadNasRule readOne, DeleteNasRule delete) : Page
+{
+    private RuleRow? _row;
+
+    private static string AppOf(PageContext c) => c.Route("app") ?? "";
+
+    public override async ValueTask Load(PageContext c)
+    {
+        var r = await c.Run(readOne, AppOf(c));
+        if (!r.Ok) { c.Fail(r.Error!); return; }
+        _row = r.Value;
+    }
+
+    public override async ValueTask<PageResult> Post(PageContext c, FormData form)
+    {
+        var done = await c.Run(delete, new NasRuleName(AppOf(c)));
+        return done.Ok ? PageResult.Redirect(NasRulesPage.Address, "hint.nas_rule_deleted") : done.Error!.Kind == ErrorKind.NotFound ? PageResult.Redirect(NasRulesPage.Address) : PageResult.Again(done.Error);
+    }
+
+    public override void Define(PageBody page) =>
+        page.Title("nas.rule.delete").AddDialog(new ConfirmDialog("nas.rule.delete",
+            [new Muted(new El(Tag.Strong, new Text(_row?.App ?? ""))), new Muted("nas.rule.delete_text")],
+            "common.delete", $"{NasRulesPage.Address}/{_row?.App}/delete", NasRulesPage.Address, problem: Form.Problem));
 }

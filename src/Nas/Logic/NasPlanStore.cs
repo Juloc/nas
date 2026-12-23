@@ -27,6 +27,20 @@ public static class NasPlanStore
     public static async Task<RuleRow?> ReadRuleAsync(SqlScope sql, string app, CancellationToken ct) =>
         (await sql.QueryAsync($"select {RuleColumns} from rules where app = $1", RuleOf, ct, app)).FirstOrDefault();
 
+    /// <summary>The rule, its row locked until the transaction ends: no lease of the app can start meanwhile (a lease refers to the rule).</summary>
+    public static async Task<RuleRow?> LockRuleAsync(SqlTx tx, string app, CancellationToken ct) =>
+        (await tx.QueryAsync($"select {RuleColumns} from rules where app = $1 for update", RuleOf, ct, app)).FirstOrDefault();
+
+    public static async Task<bool> HasLiveLeaseAsync(SqlTx tx, string app, DateTimeOffset now, CancellationToken ct) =>
+        (await tx.QueryAsync("select count(*)::int from leases where app = $1 and ended_at is null and until > $2", static r => r.GetInt32(0), ct, app, now))[0] > 0;
+
+    /// <summary>Removes the rule and, before it, the leases of its app (they refer to it); the history keeps its lines. The caller has checked that none is live.</summary>
+    public static async Task DeleteRuleAsync(SqlTx tx, string app, CancellationToken ct)
+    {
+        await tx.ExecAsync("delete from leases where app = $1", ct, app);
+        await tx.ExecAsync("delete from rules where app = $1", ct, app);
+    }
+
     /// <summary>Adds the rule (made by <paramref name="by"/> at <paramref name="at"/>) or changes the one of that app (changed by them then; who made it stays).</summary>
     public static ValueTask<int> UpsertRuleAsync(SqlTx tx, NasInput.Rule r, DateTimeOffset at, string by, CancellationToken ct) =>
         tx.ExecAsync("insert into rules (app, kind, wake_every_min, hours_from, hours_to, lease_minutes, lease_max, created_at, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) " +

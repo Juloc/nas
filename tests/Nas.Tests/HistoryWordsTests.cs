@@ -15,7 +15,7 @@ public class HistoryWordsTests
         string[] codes =
         [
             "timeout", "up:34", "seen_up", "sent", "sent:person", "failed:nas.no_agent", "nas.unreachable", "ok", "expired", "renew", "released", "ended", "place", "account", "account_password",
-            "automatics_on", "automatics_off", "rule", "window", "window_deleted", "care", "stay", "stay_cleared", "skip", "skip_cleared", "made", "renewed", "wol_target:set", "wol_target:fixed",
+            "automatics_on", "automatics_off", "rule", "rule_deleted", "window", "window_deleted", "care", "stay", "stay_cleared", "skip", "skip_cleared", "made", "renewed", "wol_target:set", "wol_target:fixed",
             "wol_target:nas.agent_too_old", "sleep_failed:nas.denied", "renew:lease_not_found", "release:lease_not_found", "quiet_hours:Nachtsicherung", "backup:nas.unknown_answer@share.create#3301",
             .. new[] { "paused", "window", "care", "stay", "lease", "min_awake", "awake_unknown", "facts_unknown", "no_volumes", "degraded", "busy", "open_connections", "grace", "not_reachable" }.Select(c => "sleep_recheck:" + c),
         ];

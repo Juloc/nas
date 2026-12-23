@@ -97,6 +97,7 @@ public class PlanTests
             (await RunAs(kit, member.Token, s.GetRequiredService<ReadNasAccess>(), default(None))).Result.Error,
             (await RunAs(kit, member.Token, s.GetRequiredService<ReadNasRule>(), "files")).Result.Error,
             (await RunAs(kit, member.Token, s.GetRequiredService<SaveNasRule>(), new RuleInput("files", false, "ask", 0, "00:00", "00:00", 30, 60))).Result.Error,
+            (await RunAs(kit, member.Token, s.GetRequiredService<DeleteNasRule>(), new NasRuleName("files"))).Result.Error,
             (await RunAs(kit, member.Token, s.GetRequiredService<EndNasLeaseFromSettings>(), id)).Result.Error,
             (await RunAs(kit, member.Token, s.GetRequiredService<ReadNasHistory>(), new HistoryQuery(null))).Result.Error,
         };
@@ -164,6 +165,58 @@ public class PlanTests
         var again = await kit.PostAsync(action, admin.Token, NasWindowsPage.Address, ("do", "end"));
         Assert.StartsWith(NasRulesPage.Address, again.Headers.Location?.ToString());
         Assert.Equal(1, await db.ScalarAsync<int>("select count(*)::int from events where kind = 'lease' and detail = 'ended'", default));
+    }
+
+    private static async Task LeaseAsync(Npgsql.NpgsqlDataSource db, string app, DateTimeOffset until)
+    {
+        await using var cmd = db.CreateCommand("insert into leases (id, app, person, reason, started_at, until) values ($1, $2, 'Ines', 'x', $3, $4)");
+        cmd.Parameters.AddWithValue(Guid.CreateVersion7()); cmd.Parameters.AddWithValue(app); cmd.Parameters.AddWithValue(until.AddMinutes(-30)); cmd.Parameters.AddWithValue(until);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    [Fact]
+    public async Task A_rule_is_deleted_at_its_page_with_its_ended_leases_and_not_while_a_lease_is_live()
+    {
+        await using var kit = await AppKit.StartAsync(background: false);
+        var admin = await kit.AddPersonAsync("Test Admin", "admin");
+        var db = kit.App.Services.GetRequiredService<Npgsql.NpgsqlDataSource>();
+        var now = kit.App.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+        await LeaseAsync(db, "files", now.AddMinutes(-60));          // over
+        await LeaseAsync(db, "files", now.AddMinutes(30));          // live
+        var page = $"{NasRulesPage.Address}/files/delete";
+
+        var refused = await kit.PostAsync(page, admin.Token, page);
+        Assert.Null(refused.Headers.Location);          // the question again, with the reason
+        Assert.Equal(1, await db.ScalarAsync<int>("select count(*)::int from rules where app = 'files'", default));
+        Assert.Equal(2, await db.ScalarAsync<int>("select count(*)::int from leases where app = 'files'", default));
+
+        await db.ExecAsync("update leases set ended_at = now(), end_reason = 'released' where app = 'files' and ended_at is null", default);
+        var done = await kit.PostAsync(page, admin.Token, page);
+        Assert.StartsWith(NasRulesPage.Address, done.Headers.Location?.ToString());
+        Assert.Equal(0, await db.ScalarAsync<int>("select count(*)::int from rules where app = 'files'", default));
+        Assert.Equal(0, await db.ScalarAsync<int>("select count(*)::int from leases where app = 'files'", default));
+        Assert.Equal("Test Admin|files|rule_deleted", await db.ScalarAsync<string>("select person || '|' || app || '|' || detail from events where kind = 'settings' order by id desc limit 1", default));
+    }
+
+    [Fact]
+    public async Task A_rule_deleted_by_the_tool_is_put_back()
+    {
+        await using var kit = await AppKit.StartAsync(background: false);
+        var admin = await kit.AddPersonAsync("Test Admin", "admin");
+        var db = kit.App.Services.GetRequiredService<Npgsql.NpgsqlDataSource>();
+        const string rule = "select kind || '|' || wake_every_min || '|' || hours_from || '|' || hours_to || '|' || lease_minutes || '|' || lease_max from rules where app = 'ai'";
+        var before = await db.ScalarAsync<string>(rule, default);
+        var row = new RuleRow("ai", "auto", 60, 420, 1380, 10, 15);
+        var delete = kit.App.Services.GetRequiredService<NasDeleteRule>();
+        Assert.True((await RunAs(kit, admin.Token, delete, new NasRuleName("ai"))).Result.Ok);
+        Assert.Equal(0, await db.ScalarAsync<int>("select count(*)::int from rules where app = 'ai'", default));
+        Assert.Equal("nas.rule_unknown", (await RunAs(kit, admin.Token, delete, new NasRuleName("ai"))).Result.Error?.Code);
+
+        var restore = kit.App.Services.GetRequiredService<RestoreNasRule>();
+        var archived = new AiArchived(AiRecords.RuleEntity, "ai", AiRecords.Rule(row).ToJsonString());
+        Assert.True((await RunAs(kit, admin.Token, restore, archived)).Result.Ok);
+        Assert.Equal(before, await db.ScalarAsync<string>(rule, default));
+        Assert.Equal("nas.rule_exists", (await RunAs(kit, admin.Token, restore, archived)).Result.Error?.Code);
     }
 
     [Fact]

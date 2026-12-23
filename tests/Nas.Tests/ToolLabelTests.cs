@@ -22,7 +22,7 @@ public class ToolLabelTests
         { "nas_read_history", Danger.None }, { "nas_read_plan", Danger.None }, { "nas_read_access", Danger.None }, { "nas_read_settings", Danger.None }, { "nas_read_backup_target", Danger.None },
         { "nas_save_window", Danger.Routine }, { "nas_save_care", Danger.Routine }, { "nas_stay_awake", Danger.Routine }, { "nas_skip_evening", Danger.Routine },
         { "nas_end_lease", Danger.Routine }, { "nas_check_connection", Danger.Routine }, { "nas_set_wol_target", Danger.Routine },
-        { "nas_delete_window", Danger.Dangerous }, { "nas_save_rule", Danger.Dangerous }, { "nas_set_automatics", Danger.Dangerous }, { "nas_save_place", Danger.Dangerous },
+        { "nas_delete_window", Danger.Dangerous }, { "nas_delete_rule", Danger.Dangerous }, { "nas_save_rule", Danger.Dangerous }, { "nas_set_automatics", Danger.Dangerous }, { "nas_save_place", Danger.Dangerous },
     };
 
     [Theory]
@@ -53,6 +53,16 @@ public class ToolLabelTests
         Assert.Equal(new NasInput.Window(row.Label, row.Days, row.FromMin, row.ToMin), AiRecords.WindowFrom(AiRecords.Window(row).ToJsonString()));
         Assert.Null(AiRecords.WindowFrom("{}"));
         Assert.Null(AiRecords.WindowFrom("[1]"));
+    }
+
+    [Fact]
+    public void A_rule_the_ai_deletes_is_put_back_as_it_was()
+    {
+        Assert.Equal(typeof(RestoreNasRule), InfoOf(typeof(NasDeleteRule)).Restore);
+        var row = new RuleRow("files", "auto", 60, 7 * 60, 23 * 60, 10, 15);
+        Assert.Equal(new NasInput.Rule(row.App, row.Kind, row.EveryMinutes, row.HoursFrom, row.HoursTo, row.LeaseMinutes, row.LeaseMax), AiRecords.RuleFrom(row.App, AiRecords.Rule(row).ToJsonString()));
+        Assert.Null(AiRecords.RuleFrom("files", "{}"));
+        Assert.Null(AiRecords.RuleFrom("files", "[1]"));
     }
 
     [Fact]

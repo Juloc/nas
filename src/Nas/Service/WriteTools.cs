@@ -35,6 +35,13 @@ public sealed class NasSaveRule(TimeProvider clock) : SaveNasRule(clock)
     public override ServiceInfo Info => base.Info with { Danger = Danger.Dangerous };
 }
 
+/// <summary>Deletes one app's rule, so it may not wake the NAS any more. Dangerous: it always asks the owner, who can put the rule back (TOOL-06).</summary>
+[Tool]
+public sealed class NasDeleteRule(TimeProvider clock) : DeleteNasRule(clock)
+{
+    public override ServiceInfo Info => base.Info with { Restore = typeof(RestoreNasRule) };
+}
+
 /// <summary>Ends any live lease so the NAS may sleep. Routine.</summary>
 [Tool]
 public sealed class NasEndLease(TimeProvider clock) : EndNasLeaseFromSettings(clock)

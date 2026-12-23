@@ -33,6 +33,20 @@ public static class AiRecords
     public static JsonObject Rule(string kind, int every, int from, int to, int minutes, int max) =>
         new() { ["kind"] = kind, ["every"] = every, ["hoursFrom"] = NasInput.FormatTime(from), ["hoursTo"] = NasInput.FormatTime(to), ["leaseMinutes"] = minutes, ["leaseMax"] = max };
 
+    public static JsonObject Rule(RuleRow r) => Rule(r.Kind, r.EveryMinutes, r.HoursFrom, r.HoursTo, r.LeaseMinutes, r.LeaseMax);
+
+    /// <summary>The rule of <paramref name="app"/> an archived row describes, checked like a new one, or null when it cannot be read.</summary>
+    public static NasInput.Rule? RuleFrom(string app, string json)
+    {
+        try
+        {
+            if (JsonNode.Parse(json) is not JsonObject row) return null;
+            var (r, check) = NasInput.CleanRule(app, (string?)row["kind"], (int?)row["every"], (string?)row["hoursFrom"], (string?)row["hoursTo"], (int?)row["leaseMinutes"], (int?)row["leaseMax"], isNew: true);
+            return check.Error is null ? r : null;
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException) { return null; }
+    }
+
     public static JsonObject Lease(Lease l) => new() { ["app"] = l.App, ["person"] = l.Person, ["until"] = l.Until.ToString("o") };
 
     public static JsonObject Care(int from, int to) => new() { ["from"] = NasInput.FormatTime(from), ["to"] = NasInput.FormatTime(to) };

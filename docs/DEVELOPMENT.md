@@ -56,13 +56,13 @@ Keep the NAS awake while the person works: `POST /api/nas/v1/leases/{id}/renew` 
 
 **The AI** has two ways: through the hub (the `ai` app connects here with the scope `tools`, and the tool door `POST /api/mcp/v1` shows the tools below), or with a person's access token. A tool call counts as the app `ai`: kind auto, once in 60 minutes, 07:00 to 23:00, a lease of 10 minutes. `nas_wake` asks first until the owner frees it on `/settings/ai-tools`; its undo is `nas_release`.
 
-**The AI tools** (decision 32): every action a person can do in the app is a tool, except the DSM password (`SaveNasAccess`) and making, renewing or removing the backup target. Each tool is a thin `[Tool]` class under the tool's name (class name in snake case) that runs the form's own code, so a rule is kept in one place; the original service stays `[NoTool]`. All need the settings permission (the owner). Texts: `Texts/tools.en.txt` (for a model), `aitool.<tool>.title|text` in both languages (the page "AI tools"). No new tool names an undo: base's contract wants one Guid that undoes a call, and none of these has one. Every write records the values before and after for "what my AI did" (`AiRecords`), and a window deleted by the AI is put back there with `RestoreNasWindow` (TOOL-06).
+**The AI tools** (decision 32): every action a person can do in the app is a tool, except the DSM password (`SaveNasAccess`) and making, renewing or removing the backup target. Each tool is a thin `[Tool]` class under the tool's name (class name in snake case) that runs the form's own code, so a rule is kept in one place; the original service stays `[NoTool]`. All need the settings permission (the owner). Texts: `Texts/tools.en.txt` (for a model), `aitool.<tool>.title|text` in both languages (the page "AI tools"). No new tool names an undo: base's contract wants one Guid that undoes a call, and none of these has one. Every write records the values before and after for "what my AI did" (`AiRecords`), and a window or a rule deleted by the AI is put back there with `RestoreNasWindow` or `RestoreNasRule` (TOOL-06).
 
 | Tool | Kind | Danger |
 |---|---|---|
 | `nas_status`, `nas_read_history`, `nas_read_plan`, `nas_read_access`, `nas_read_settings`, `nas_read_backup_target` | read | none |
 | `nas_wake`, `nas_release`, `nas_save_window`, `nas_save_care`, `nas_stay_awake`, `nas_skip_evening`, `nas_end_lease`, `nas_check_connection`, `nas_set_wol_target` | write or execute | routine |
-| `nas_delete_window`, `nas_save_rule`, `nas_set_automatics`, `nas_save_place` | write | dangerous (always asks the owner) |
+| `nas_delete_window`, `nas_delete_rule`, `nas_save_rule`, `nas_set_automatics`, `nas_save_place` | write | dangerous (always asks the owner) |
 
 No answer holds a password: the settings tell only `hasPassword`, the backup target read has no password field. `ToolLabelTests` keeps the table, the answer types and the two never-tools checked.
 

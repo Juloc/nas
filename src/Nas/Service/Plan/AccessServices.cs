@@ -55,6 +55,46 @@ public class SaveNasRule(TimeProvider clock) : Service<RuleInput, None>
     }
 }
 
+/// <summary>Which app's rule is meant.</summary>
+public sealed record NasRuleName(string? App);
+
+/// <summary>
+/// Deletes the rule of one app, so it may not wake the NAS any more. A rule whose app has a live lease stays (end the lease first); the ended leases of the app go with it, the history keeps its lines.
+/// </summary>
+[NoTool("the rules are changed at the settings form")]
+public class DeleteNasRule(TimeProvider clock) : Service<NasRuleName, None>
+{
+    public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin) { Danger = Danger.Dangerous };
+
+    protected override async ValueTask<Result<None>> Run(Call<NasRuleName> c)
+    {
+        var now = clock.GetUtcNow();
+        if (await NasPlanStore.LockRuleAsync(c.Tx, c.In.App ?? "", c.Ct) is not { } row) return Error.NotFound("nas.rule_unknown", "This app has no rule (anymore).");
+        if (await NasPlanStore.HasLiveLeaseAsync(c.Tx, row.App, now, c.Ct)) return Error.Conflict("nas.rule_in_use", "This app has a lease that is running. End the lease first.");
+        await NasPlanStore.DeleteRuleAsync(c.Tx, row.App, c.Ct);
+        c.Archive(AiRecords.RuleEntity, row.App, AiRecords.Rule(row));          // TOOL-06: the AI's delete is never final (does nothing for a page); RestoreNasRule puts it back
+        await NasStore.AddEventAsync(c.Tx, now, "settings", row.App, c.Caller.Name, "rule_deleted", c.Ct);
+        return new None();
+    }
+}
+
+/// <summary>Puts back a rule the AI deleted (TOOL-06). The person runs it from "what my AI did"; an app that has a rule again is refused.</summary>
+[NoTool("the base puts back what the AI deleted: the button on 'what my AI did'")]
+public sealed class RestoreNasRule(TimeProvider clock) : Service<AiArchived, None>
+{
+    public override ServiceInfo Info => new(Op.Write, BasePermissions.Settings, Area.Admin);
+
+    protected override async ValueTask<Result<None>> Run(Call<AiArchived> c)
+    {
+        if (c.In.Entity != AiRecords.RuleEntity || AiRecords.RuleFrom(c.In.Id, c.In.Json) is not { } r) return Error.Conflict("nas.rule_not_restorable", "This rule cannot be put back.");
+        if (await NasPlanStore.ReadRuleAsync(c.Tx, r.App, c.Ct) is not null) return Error.Conflict("nas.rule_exists", "This app has a rule again already.");
+        var now = clock.GetUtcNow();
+        await NasPlanStore.UpsertRuleAsync(c.Tx, r, now, c.Caller.Name, c.Ct);
+        await NasStore.AddEventAsync(c.Tx, now, "settings", r.App, c.Caller.Name, "rule", c.Ct);
+        return new None();
+    }
+}
+
 /// <summary>Ends a live lease from the settings: the lease is marked released, the history says who ended it.</summary>
 [NoTool("a lease is ended by the person at the settings page")]
 public class EndNasLeaseFromSettings(TimeProvider clock) : Service<Guid, None>
