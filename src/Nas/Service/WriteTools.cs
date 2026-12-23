@@ -39,7 +39,7 @@ public sealed class NasSaveRule(TimeProvider clock) : SaveNasRule(clock)
 [Tool]
 public sealed class NasDeleteRule(TimeProvider clock) : DeleteNasRule(clock)
 {
-    public override ServiceInfo Info => base.Info with { Restore = typeof(RestoreNasRule) };
+    public override ServiceInfo Info => base.Info with { Restore = typeof(RestoreNasRule), GoesOut = false };
 }
 
 /// <summary>Ends any live lease so the NAS may sleep. Routine.</summary>
@@ -65,6 +65,7 @@ public sealed class NasSavePlace(TimeProvider clock, Base.Accounts.HubPeople peo
 [Tool]
 public sealed class NasSetWolTarget(Npgsql.NpgsqlDataSource db, IWaker waker, TimeProvider clock) : SetNasWolTarget(db, waker, clock)
 {
+    public override ServiceInfo Info => base.Info with { GoesOut = false };          // it reaches only the owner's own agent, never the outside
 }
 
 /// <summary>Runs one of the quick choices and tells the base what changed (TOOL-06). The inner call is a new one without the journal, so the record is made here.</summary>

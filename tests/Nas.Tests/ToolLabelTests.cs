@@ -66,6 +66,16 @@ public class ToolLabelTests
     }
 
     [Fact]
+    public void Every_tool_that_may_look_as_if_it_went_out_says_whether_it_does_and_words_of_other_apps_are_marked()
+    {
+        Assert.Empty(ToolMarks.UnsaidOut(ToolTypes().Select(t => (IService)RuntimeHelpers.GetUninitializedObject(t))));
+        Assert.True(InfoOf(typeof(NasReadHistory)).ForeignText);
+        Assert.True(InfoOf(typeof(NasReadAccess)).ForeignText);
+        Assert.False(InfoOf(typeof(NasDeleteRule)).GoesOut);
+        Assert.False(InfoOf(typeof(NasSetWolTarget)).GoesOut);
+    }
+
+    [Fact]
     public void No_tool_answer_or_input_has_a_password_field()
     {
         foreach (var t in ToolTypes())

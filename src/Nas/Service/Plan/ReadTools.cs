@@ -15,7 +15,7 @@ public sealed record NasHistoryQuery(long? After = null, int? Limit = null, stri
 [Tool]
 public sealed class NasReadHistory(Zones zones) : Service<NasHistoryQuery, HistoryPage>
 {
-    public override ServiceInfo Info => new(Op.Read, BasePermissions.Settings, Area.Admin);
+    public override ServiceInfo Info => new(Op.Read, BasePermissions.Settings, Area.Admin) { ForeignText = true };          // the reasons other apps gave
 
     protected override Error? Validate(NasHistoryQuery i)
     {
@@ -74,7 +74,7 @@ public sealed record NasAccessAnswer(IReadOnlyList<NasRuleLine> Rules, IReadOnly
 [Tool]
 public sealed class NasReadAccess(TimeProvider clock) : Service<None, NasAccessAnswer>
 {
-    public override ServiceInfo Info => new(Op.Read, BasePermissions.Settings, Area.Admin);
+    public override ServiceInfo Info => new(Op.Read, BasePermissions.Settings, Area.Admin) { ForeignText = true };          // the reasons of the leases, written by other apps
 
     protected override async ValueTask<Result<NasAccessAnswer>> Run(Call<None> c)
     {
