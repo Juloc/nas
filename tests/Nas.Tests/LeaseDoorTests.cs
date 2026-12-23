@@ -176,6 +176,20 @@ public class LeaseDoorTests
     }
 
     [Fact]
+    public async Task A_backup_by_day_gets_its_lease_when_the_nas_is_awake_anyway_and_wakes_nothing()
+    {
+        await using var k = await DoorKit.StartAsync();
+        var (docker, _) = await k.ConnectAsync("docker", Both);
+        k.Tcp.Up = true;          // noon, outside the rule's 03:00-05:00, no person
+        var asked = await k.SendAsync(HttpMethod.Post, "/leases", docker, new { reason = "Sicherung jetzt", minutes = 120 });
+        Assert.True(asked.Status is HttpStatusCode.OK or HttpStatusCode.Created or HttpStatusCode.Accepted, asked.Status.ToString());
+        Assert.Equal("awake", asked.Body.GetProperty("state").GetString());
+        Assert.Empty(k.Waker.Sent);
+        k.Tcp.Up = false;
+        Assert.Equal("quiet_hours", Code((await k.SendAsync(HttpMethod.Post, "/leases", docker, new { reason = "Sicherung jetzt" })).Body));          // asleep: the hours hold for a wake nobody pressed
+    }
+
+    [Fact]
     public async Task The_ai_does_not_wake_in_the_quiet_hours()
     {
         await using var k = await DoorKit.StartAsync();

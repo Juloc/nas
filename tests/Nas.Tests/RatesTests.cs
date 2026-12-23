@@ -60,6 +60,14 @@ public class RatesTests
     }
 
     [Fact]
+    public void The_hours_limit_only_the_start_of_a_sleeping_nas()
+    {
+        Assert.True(Rates.Check(Ai, Ask("ai", awake: true), None, At(3), Utc, 12).Allowed);
+        Assert.True(Rates.Check(Docker, Ask("docker", awake: true), None, At(12), Utc, 12).Allowed);          // a backup by day on a NAS that is awake anyway
+        Assert.Equal(WakeCodes.QuietHours, Rates.Check(Docker, Ask("docker"), None, At(12), Utc, 12).Code);
+    }
+
+    [Fact]
     public void Quiet_hours_use_the_local_clock()
     {
         var plus2 = TimeZoneInfo.CreateCustomTimeZone("t", TimeSpan.FromHours(2), "t", "t");
