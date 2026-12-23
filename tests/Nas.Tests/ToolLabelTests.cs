@@ -71,6 +71,7 @@ public class ToolLabelTests
         Assert.Empty(ToolMarks.UnsaidOut(ToolTypes().Select(t => (IService)RuntimeHelpers.GetUninitializedObject(t))));
         Assert.True(InfoOf(typeof(NasReadHistory)).ForeignText);
         Assert.True(InfoOf(typeof(NasReadAccess)).ForeignText);
+        Assert.True(InfoOf(typeof(NasSavePlace)).GoesOut);          // the stored password goes to the address it is given
         Assert.False(InfoOf(typeof(NasDeleteRule)).GoesOut);
         Assert.False(InfoOf(typeof(NasSetWolTarget)).GoesOut);
     }

@@ -13,6 +13,7 @@ namespace Nas;
 [Tool]
 public sealed class NasSaveWindow(TimeProvider clock) : SaveNasWindow(clock)
 {
+    public override ServiceInfo Info => base.Info with { GoesOut = false };
 }
 
 /// <summary>Deletes one weekly window; the NAS then sleeps in those hours. Dangerous: it always asks the owner, who can put the window back (TOOL-06).</summary>
@@ -26,13 +27,14 @@ public sealed class NasDeleteWindow(TimeProvider clock) : DeleteNasWindow(clock)
 [Tool]
 public sealed class NasSaveCare(TimeProvider clock) : SaveNasCare(clock)
 {
+    public override ServiceInfo Info => base.Info with { GoesOut = false };
 }
 
 /// <summary>Changes one app's rule (who may wake the NAS and how often). It hands out a right, so it is Dangerous and always asks the owner.</summary>
 [Tool]
 public sealed class NasSaveRule(TimeProvider clock) : SaveNasRule(clock)
 {
-    public override ServiceInfo Info => base.Info with { Danger = Danger.Dangerous };
+    public override ServiceInfo Info => base.Info with { GoesOut = false, Danger = Danger.Dangerous };
 }
 
 /// <summary>Deletes one app's rule, so it may not wake the NAS any more. Dangerous: it always asks the owner, who can put the rule back (TOOL-06).</summary>
@@ -58,7 +60,7 @@ public sealed class NasCheckConnection(Npgsql.NpgsqlDataSource db, NasStore stor
 [Tool]
 public sealed class NasSavePlace(TimeProvider clock, Base.Accounts.HubPeople people, IJulosHosts hosts) : SaveNasPlace(clock, people, hosts)
 {
-    public override ServiceInfo Info => base.Info with { Danger = Danger.Dangerous };
+    public override ServiceInfo Info => base.Info with { GoesOut = true, Danger = Danger.Dangerous };          // the app signs in with the stored password at the address it is given: only his own yes to exactly this one
 }
 
 /// <summary>Sends the wake target to the JulOS agent again. Routine.</summary>
