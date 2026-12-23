@@ -58,7 +58,7 @@ insert into events (at, kind, app, person, detail) values
   (now() - interval '20 minutes', 'lease', 'docker', 'Ines', 'new:Sicherungsziel einrichten'),
   (now() - interval '19 minutes', 'refused', 'docker', '', 'backup:nas.unknown_answer@share.create#3301');
 
--- Two live leases for the list of leases in the area "Zugriffe" (the rules of the migration exist already): made-up people and reasons, one with a reason long enough to wrap on a phone.
+-- Two live leases for the list of leases in the area "Weckregeln" (the rules of the migration exist already): made-up people and reasons, one with a reason long enough to wrap on a phone.
 insert into leases (id, app, person, reason, started_at, until) values
   ('00000000-0000-7000-8000-0000000000f1', 'files', 'Ines', 'Open the family photos from the last holiday and look through them all evening long', now() - interval '10 minutes', now() + interval '20 minutes'),
   ('00000000-0000-7000-8000-0000000000f2', 'paper', 'Omar', 'Scan', now() - interval '5 minutes', now() + interval '10 minutes');

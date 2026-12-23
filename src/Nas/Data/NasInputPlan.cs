@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Nas;
 
-/// <summary>What the forms of the areas "Zeitfenster" and "Zugriffe" check, once, for the page and for the service: every wrong field is named at once (FORM-02). Pure: no clock, no I/O.</summary>
+/// <summary>What the forms of the areas "Zeitfenster" and "Weckregeln" check, once, for the page and for the service: every wrong field is named at once (FORM-02). Pure: no clock, no I/O.</summary>
 public static partial class NasInput
 {
     /// <summary>The most weekly windows the plan holds (PLAN 7).</summary>

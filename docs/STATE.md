@@ -7,7 +7,7 @@
 
 ## Next step (in this order)
 
-0. Done 2026-12-16: the rules page is "Wake rules" in English (German was already "Zugriffe"), so the settings menu no longer shows two entries named "Access".
+0. Done 2026-12-16: the rules page is "Wake rules" in English (German was already "Zugriffe"), so the settings menu no longer shows two entries named "Access". Since 2026-12-23 the German page is "Weckregeln" (decision 43).
 
 1. Done 2026-12-15: the settings pages were looked at and fixed (history newest first, all rule and lease facts in words, secondary button). Left, cosmetic: in the base Table the leases' app name can wrap on wide and long reasons make tall phone rows; the settings menu shows only "People" (base 2.0.0, all settings pages; a base sync may change it). The file-rules check is red only for a MISSING base/README.md in the copy (fixed by the next base sync).
 2. Done 2026-12-15: base 2.0.1-dev.29 (base/README.md is in base's MANIFEST but not in base; synced with --force), the waker goes through base's outbound guard, dev pre-release v0.2.0-dev.1 with the public image `ghcr.io/juloc/nas:0.2.0-dev.1` (release workflow on version tags) and `store/install.json` (Files' shape, service `nas`, port 8080, reach home). The image was NOT run anywhere yet.

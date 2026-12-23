@@ -6,7 +6,7 @@ using Nas.Plan;
 
 namespace Nas.Tests;
 
-/// <summary>The checks of the areas "Zeitfenster" and "Zugriffe" (pure) and their protection: every new service refuses a person without the settings permission, and ending a lease writes who ended it.</summary>
+/// <summary>The checks of the areas "Zeitfenster" and "Weckregeln" (pure) and their protection: every new service refuses a person without the settings permission, and ending a lease writes who ended it.</summary>
 public class PlanTests
 {
     private static readonly string[] Mon = ["1"];

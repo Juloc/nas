@@ -23,7 +23,7 @@ public static class NasHost
 
     /// <summary>
     /// The app's definition. The roles and their permissions are the one table of SEC-03; the role "admin" holds every permission and names none.
-    /// The app has no page of its own besides the base's standard settings forms (the areas "NAS" and "Zugang"); the pages Übersicht, Zeitfenster, Zugriffe and Verlauf wait for the owner's yes.
+    /// The app has no page of its own besides the base's standard settings forms (the areas "NAS" and "Zugang"); the pages Übersicht, Zeitfenster, Weckregeln and Verlauf wait for the owner's yes.
     /// </summary>
     public static BaseAppOptions Options => new(AppIdValue, "NAS", typeof(NasHost).Assembly)
     {

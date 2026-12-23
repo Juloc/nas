@@ -11,7 +11,7 @@ public sealed record RuleRow(string App, string Kind, int EveryMinutes, int Hour
     DateTimeOffset? CreatedAt = null, string CreatedBy = "", DateTimeOffset? UpdatedAt = null, string UpdatedBy = "");
 
 /// <summary>
-/// The statements of the settings areas "Zeitfenster", "Zugriffe" and "Verlauf" (migration 001: windows, rules, leases, events, and the care window and quick buttons of the one NAS row).
+/// The statements of the settings areas "Zeitfenster", "Weckregeln" and "Verlauf" (migration 001: windows, rules, leases, events, and the care window and quick buttons of the one NAS row).
 /// A method takes a transaction or a read scope and never opens one (SVC-01); the history line of a change is written by the service with <see cref="NasStore.AddEventAsync"/>.
 /// </summary>
 public static class NasPlanStore
@@ -47,7 +47,7 @@ public static class NasPlanStore
             "on conflict (app) do update set kind = $2, wake_every_min = $3, hours_from = $4, hours_to = $5, lease_minutes = $6, lease_max = $7, updated_at = $8, updated_by = $9", ct,
             r.App, r.Kind, r.EveryMinutes, r.HoursFrom, r.HoursTo, r.LeaseMinutes, r.LeaseMax, at, by);
 
-    /// <summary>What the area "Zugriffe" shows, in one trip: every rule, the leases that are live now (not ended and not run out, the one that ends first at the top) and the devices that held the NAS awake at the last look.</summary>
+    /// <summary>What the area "Weckregeln" shows, in one trip: every rule, the leases that are live now (not ended and not run out, the one that ends first at the top) and the devices that held the NAS awake at the last look.</summary>
     public static async Task<(List<RuleRow> Rules, List<Lease> Leases, List<ConnectionFact> AwakeBy)> ReadAccessAsync(SqlScope sql, DateTimeOffset now, CancellationToken ct)
     {
         var batch = sql.Batch();

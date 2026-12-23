@@ -76,7 +76,7 @@ The NAS app keeps the MAC address and the LAN broadcast address in its settings 
 
 **A lease** is `{id, app, person, reason, minutes, until, renewedAt}`. It is made by a wake request; when the NAS is already awake it only holds it awake (no wake counted). An app renews its lease while the person still works there (Files while a NAS folder is open, every 5 minutes) and ends it when done. A lease that is not renewed ends by itself.
 
-**Rates and kinds per calling app** (defaults, changeable on the page "Zugriffe"):
+**Rates and kinds per calling app** (defaults, changeable on the page "Weckregeln"):
 
 | Caller | Kind | Wake | Lease |
 | --- | --- | --- | --- |
@@ -137,7 +137,7 @@ Today the server mounts two CIFS shares of the NAS with systemd automount (soft)
 
 ## 11. Pages, parts, data
 
-**Pages (base shell; desktop side menu, phone pill):** Übersicht, Zeitfenster, Zugriffe (apps, their kind and rate, active leases), Verlauf. Settings areas (app's own first): NAS (adapter, address, MAC, shares, and the waker: JulOS machine, person and Wake-on-LAN target), Zugang (DSM account name, password field, one button "Speichern und prüfen"), Wecken (waker). Übersicht leans to the phone (quick look and button), settings lean to the desktop (P-01).
+**Pages (base shell; desktop side menu, phone pill):** Übersicht, Zeitfenster, Weckregeln (apps, their kind and rate, active leases), Verlauf. Settings areas (app's own first): NAS (adapter, address, MAC, shares, and the waker: JulOS machine, person and Wake-on-LAN target), Zugang (DSM account name, password field, one button "Speichern und prüfen"), Wecken (waker). Übersicht leans to the phone (quick look and button), settings lean to the desktop (P-01).
 
 **Data:** `nas` (one row today: kind, address, MAC, shares, sealed account), `windows`, `rules` (per app), `leases`, `facts` (last 7 days, then one row per day), `events` (history: wake, sleep, lease, refused, read failed; last 2000). Time from `TimeProvider` (W-04), all settings with checks in the database (W-07).
 
@@ -156,7 +156,7 @@ Today the server mounts two CIFS shares of the NAS with systemd automount (soft)
 ## 13. Steps once the owner says build
 
 1. **M1 NAS and windows:** app from base (`new-app.sh`), Synology adapter (DSM 6.2 Web API) with probe, facts and shutdown, the Zugang settings, windows and the sleep decision, history, Übersicht and Zeitfenster. Test on the real NAS with the owner (he types the account into the app; nothing typed by a chat).
-2. **M2 Wake:** waker through the JulOS agent, leases and rates, door `/api/nas/v1`, tool door tools (built; the Zugriffe page waits for the owner's yes on the look).
+2. **M2 Wake:** waker through the JulOS agent, leases and rates, door `/api/nas/v1`, tool door tools (built; the Weckregeln page waits for the owner's yes on the look).
 3. **M3 The question in Files:** connect Files, the wake dialog (base's part, built in base: C-14).
 4. **M4 AI:** tool door tools, freed by the owner.
 5. **M5 Server side:** Paperless local plus nightly copy, media buffer, mount options (with the Docker-App chat, after the owner's yes).

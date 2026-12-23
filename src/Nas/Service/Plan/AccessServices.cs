@@ -5,7 +5,7 @@ using Base.Web.Settings;
 
 namespace Nas.Plan;
 
-/// <summary>What the area "Zugriffe" shows: the rules of the apps, the leases that are live now and the devices that held the NAS awake at the last look.</summary>
+/// <summary>What the area "Weckregeln" shows: the rules of the apps, the leases that are live now and the devices that held the NAS awake at the last look.</summary>
 public sealed record AccessView(IReadOnlyList<RuleRow> Rules, IReadOnlyList<Lease> Leases, IReadOnlyList<ConnectionFact> AwakeBy);
 
 [NoTool("the rules are read at the settings page")]

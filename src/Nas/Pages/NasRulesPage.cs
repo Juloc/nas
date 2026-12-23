@@ -8,7 +8,7 @@ using Nas.Plan;
 namespace Nas;
 
 /// <summary>
-/// The area "Zugriffe": which app may wake the NAS how (the rules: ask or auto, every N minutes, hours, lease minutes and maximum), each edited in a dialog and a new app added by name, and under it the leases that are live now,
+/// The area "Weckregeln": which app may wake the NAS how (the rules: ask or auto, every N minutes, hours, lease minutes and maximum), each edited in a dialog and a new app added by name, and under it the leases that are live now,
 /// each with a button "Beenden" that ends it at once (a small form that posts here, so it works without script). Only base's standard parts; an administrator only.
 /// </summary>
 [Page(Address, BasePermissions.Settings, MaxBody = 4096)]
