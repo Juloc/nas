@@ -29,6 +29,8 @@ public sealed class NasRulesPage(ReadNasAccess read, EndNasLeaseFromSettings end
         new("nas.rule.every", static (ref Html h, RuleRow r) => { if (r.EveryMinutes == 0) h.T("nas.rule.no_limit"); else h.T("nas.rule.minutes", ("n", r.EveryMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture))); }),
         new("nas.rule.hours", static (ref Html h, RuleRow r) => { if (r.HoursFrom == r.HoursTo) h.T("nas.rule.all_day"); else h.Text(PlanPageParts.Span(r.HoursFrom, r.HoursTo)); }),
         new("nas.rule.lease", static (ref Html h, RuleRow r) => h.T("nas.rule.lease_of", ("n", r.LeaseMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("max", r.LeaseMax.ToString(System.Globalization.CultureInfo.InvariantCulture)))) { OwnLine = true },
+        new("nas.col.created", static (ref Html h, RuleRow r) => PlanPageParts.Made(ref h, r.CreatedAt, r.CreatedBy)) { PhoneHide = true },
+        new("nas.col.changed", static (ref Html h, RuleRow r) => PlanPageParts.Made(ref h, r.UpdatedAt, r.UpdatedBy)) { PhoneHide = true },
     ];
 
     private static readonly Column<Lease>[] LeaseColumns =

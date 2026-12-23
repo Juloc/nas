@@ -28,6 +28,8 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
                 if ((w.Days >> i & 1) == 1) { if (!first) h.Text(", "); first = false; h.T("fmt.weekday." + (i + 1)); }
         }),
         new("nas.win.span", static (ref Html h, WindowRow w) => h.Text(PlanPageParts.Span(w.FromMin, w.ToMin))),
+        new("nas.col.created", static (ref Html h, WindowRow w) => PlanPageParts.Made(ref h, w.CreatedAt, w.CreatedBy)) { PhoneHide = true },
+        new("nas.col.changed", static (ref Html h, WindowRow w) => PlanPageParts.Made(ref h, w.UpdatedAt, w.UpdatedBy)) { PhoneHide = true },
     ];
 
     public override async ValueTask Load(PageContext c)

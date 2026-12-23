@@ -1,7 +1,8 @@
 namespace Nas;
 
 /// <summary>One row of the weekly plan (PLAN 7): the days as a bit mask (bit 0 = Monday ... bit 6 = Sunday), a time span in minutes of the local day, a label. A span whose end is before its start runs over midnight and belongs to the day it starts on.</summary>
-public sealed record WindowRow(Guid Id, int Days, int FromMin, int ToMin, string Label)
+public sealed record WindowRow(Guid Id, int Days, int FromMin, int ToMin, string Label,
+    DateTimeOffset? CreatedAt = null, string CreatedBy = "", DateTimeOffset? UpdatedAt = null, string UpdatedBy = "")
 {
     public static int Mask(params DayOfWeek[] days) => days.Aggregate(0, (m, d) => m | 1 << Index(d));
 

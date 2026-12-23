@@ -46,7 +46,7 @@ public class SaveNasRule(TimeProvider clock) : Service<RuleInput, None>
         var there = old is not null;
         if (c.In.IsNew && there) return new Error(ErrorKind.Invalid, "invalid", "This app has a rule already.", new Dictionary<string, string> { ["app"] = "taken" });
         if (!c.In.IsNew && !there) return Error.NotFound("nas.rule_unknown", "This app has no rule (anymore).");
-        await NasPlanStore.UpsertRuleAsync(c.Tx, r, c.Ct);
+        await NasPlanStore.UpsertRuleAsync(c.Tx, r, clock.GetUtcNow(), c.Caller.Name, c.Ct);
         if (c.Recording)          // TOOL-06
             c.Changed(there ? "update" : "create", AiRecords.RuleEntity, r.App, old is null ? null : AiRecords.Rule(old.Kind, old.EveryMinutes, old.HoursFrom, old.HoursTo, old.LeaseMinutes, old.LeaseMax),
                 AiRecords.Rule(r.Kind, r.EveryMinutes, r.HoursFrom, r.HoursTo, r.LeaseMinutes, r.LeaseMax));

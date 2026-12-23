@@ -72,10 +72,11 @@ public sealed class NasStore(SecretBox box)
         await tx.ExecAsync("delete from events where id <= (select max(id) from events) - $1", ct, (long)KeepEvents);
     }
 
-    private const string WindowsSql = "select id, days, from_min, to_min, label from windows order by from_min, id";
+    private const string WindowsSql = "select id, days, from_min, to_min, label, created_at, created_by, updated_at, updated_by from windows order by from_min, id";
     private const string LeaseColumns = "id, app, person, reason, started_at, until, renewed_at, ended_at, end_reason, owner_id";
 
-    private static WindowRow WindowOf(NpgsqlDataReader r) => new(r.GetGuid(0), r.GetInt16(1), r.GetInt32(2), r.GetInt32(3), r.GetString(4));
+    private static WindowRow WindowOf(NpgsqlDataReader r) => new(r.GetGuid(0), r.GetInt16(1), r.GetInt32(2), r.GetInt32(3), r.GetString(4),
+        r.IsDBNull(5) ? null : r.GetFieldValue<DateTimeOffset>(5), r.GetString(6), r.IsDBNull(7) ? null : r.GetFieldValue<DateTimeOffset>(7), r.GetString(8));
 
     private static LeaseRow LeaseOf(NpgsqlDataReader r) =>
         new(new Lease(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetFieldValue<DateTimeOffset>(4), r.GetFieldValue<DateTimeOffset>(5),

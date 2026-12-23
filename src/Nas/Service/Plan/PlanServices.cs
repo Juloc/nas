@@ -57,14 +57,14 @@ public class SaveNasWindow(TimeProvider clock) : Service<WindowInput, None>
         if (c.In.Id is { } id)
         {
             var before = c.Recording ? await NasPlanStore.ReadWindowAsync(c.Tx, id, c.Ct) : null;
-            if (await NasPlanStore.UpdateWindowAsync(c.Tx, id, w, c.Ct) == 0) return Error.NotFound("nas.window_unknown", "This window is not there (anymore).");
+            if (await NasPlanStore.UpdateWindowAsync(c.Tx, id, w, clock.GetUtcNow(), c.Caller.Name, c.Ct) == 0) return Error.NotFound("nas.window_unknown", "This window is not there (anymore).");
             if (before is not null) c.Changed("update", AiRecords.WindowEntity, id.ToString("D"), AiRecords.Window(before), AiRecords.Window(w));          // TOOL-06
         }
         else
         {
             if (await NasPlanStore.CountWindowsAsync(c.Tx, c.Ct) >= NasInput.MaxWindows) return Error.Conflict("nas.too_many_windows", "There are as many windows as the plan holds.");
             var made = Guid.CreateVersion7();
-            await NasPlanStore.InsertWindowAsync(c.Tx, made, w, c.Ct);
+            await NasPlanStore.InsertWindowAsync(c.Tx, made, w, clock.GetUtcNow(), c.Caller.Name, c.Ct);
             if (c.Recording) c.Changed("create", AiRecords.WindowEntity, made.ToString("D"), null, AiRecords.Window(w));
         }
         await NasStore.AddEventAsync(c.Tx, clock.GetUtcNow(), "settings", "nas", c.Caller.Name, "window", c.Ct);
@@ -98,7 +98,7 @@ public sealed class RestoreNasWindow(TimeProvider clock) : Service<AiArchived, N
         if (c.In.Entity != AiRecords.WindowEntity || !Guid.TryParse(c.In.Id, out var id) || AiRecords.WindowFrom(c.In.Json) is not { } w) return Error.Conflict("nas.window_not_restorable", "This window cannot be put back.");
         if (await NasPlanStore.ReadWindowAsync(c.Tx, id, c.Ct) is not null) return Error.Conflict("nas.window_exists", "This window is there again already.");
         if (await NasPlanStore.CountWindowsAsync(c.Tx, c.Ct) >= NasInput.MaxWindows) return Error.Conflict("nas.too_many_windows", "There are as many windows as the plan holds.");
-        await NasPlanStore.InsertWindowAsync(c.Tx, id, w, c.Ct);
+        await NasPlanStore.InsertWindowAsync(c.Tx, id, w, clock.GetUtcNow(), c.Caller.Name, c.Ct);
         await NasStore.AddEventAsync(c.Tx, clock.GetUtcNow(), "settings", "nas", c.Caller.Name, "window", c.Ct);
         return new None();
     }

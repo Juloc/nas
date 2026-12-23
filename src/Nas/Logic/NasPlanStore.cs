@@ -7,7 +7,8 @@ namespace Nas;
 public sealed record EventRow(long Id, DateTimeOffset At, string Kind, string App, string Person, string Detail);
 
 /// <summary>An app's rule as the settings show it: the pair of <see cref="WakeRuleRow"/> flattened for a table.</summary>
-public sealed record RuleRow(string App, string Kind, int EveryMinutes, int HoursFrom, int HoursTo, int LeaseMinutes, int LeaseMax);
+public sealed record RuleRow(string App, string Kind, int EveryMinutes, int HoursFrom, int HoursTo, int LeaseMinutes, int LeaseMax,
+    DateTimeOffset? CreatedAt = null, string CreatedBy = "", DateTimeOffset? UpdatedAt = null, string UpdatedBy = "");
 
 /// <summary>
 /// The statements of the settings areas "Zeitfenster", "Zugriffe" and "Verlauf" (migration 001: windows, rules, leases, events, and the care window and quick buttons of the one NAS row).
@@ -15,9 +16,10 @@ public sealed record RuleRow(string App, string Kind, int EveryMinutes, int Hour
 /// </summary>
 public static class NasPlanStore
 {
-    private static RuleRow RuleOf(NpgsqlDataReader r) => new(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3), r.GetInt32(4), r.GetInt32(5), r.GetInt32(6));
+    private static RuleRow RuleOf(NpgsqlDataReader r) => new(r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3), r.GetInt32(4), r.GetInt32(5), r.GetInt32(6),
+        r.IsDBNull(7) ? null : r.GetFieldValue<DateTimeOffset>(7), r.GetString(8), r.IsDBNull(9) ? null : r.GetFieldValue<DateTimeOffset>(9), r.GetString(10));
 
-    private const string RuleColumns = "app, kind, wake_every_min, hours_from, hours_to, lease_minutes, lease_max";
+    private const string RuleColumns = "app, kind, wake_every_min, hours_from, hours_to, lease_minutes, lease_max, created_at, created_by, updated_at, updated_by";
 
     public static async Task<RuleRow?> ReadRuleAsync(SqlTx tx, string app, CancellationToken ct) =>
         (await tx.QueryAsync($"select {RuleColumns} from rules where app = $1", RuleOf, ct, app)).FirstOrDefault();
@@ -25,10 +27,11 @@ public static class NasPlanStore
     public static async Task<RuleRow?> ReadRuleAsync(SqlScope sql, string app, CancellationToken ct) =>
         (await sql.QueryAsync($"select {RuleColumns} from rules where app = $1", RuleOf, ct, app)).FirstOrDefault();
 
-    public static ValueTask<int> UpsertRuleAsync(SqlTx tx, NasInput.Rule r, CancellationToken ct) =>
-        tx.ExecAsync("insert into rules (app, kind, wake_every_min, hours_from, hours_to, lease_minutes, lease_max) values ($1, $2, $3, $4, $5, $6, $7) " +
-            "on conflict (app) do update set kind = $2, wake_every_min = $3, hours_from = $4, hours_to = $5, lease_minutes = $6, lease_max = $7", ct,
-            r.App, r.Kind, r.EveryMinutes, r.HoursFrom, r.HoursTo, r.LeaseMinutes, r.LeaseMax);
+    /// <summary>Adds the rule (made by <paramref name="by"/> at <paramref name="at"/>) or changes the one of that app (changed by them then; who made it stays).</summary>
+    public static ValueTask<int> UpsertRuleAsync(SqlTx tx, NasInput.Rule r, DateTimeOffset at, string by, CancellationToken ct) =>
+        tx.ExecAsync("insert into rules (app, kind, wake_every_min, hours_from, hours_to, lease_minutes, lease_max, created_at, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) " +
+            "on conflict (app) do update set kind = $2, wake_every_min = $3, hours_from = $4, hours_to = $5, lease_minutes = $6, lease_max = $7, updated_at = $8, updated_by = $9", ct,
+            r.App, r.Kind, r.EveryMinutes, r.HoursFrom, r.HoursTo, r.LeaseMinutes, r.LeaseMax, at, by);
 
     /// <summary>What the area "Zugriffe" shows, in one trip: every rule, the leases that are live now (not ended and not run out, the one that ends first at the top) and the devices that held the NAS awake at the last look.</summary>
     public static async Task<(List<RuleRow> Rules, List<Lease> Leases, List<ConnectionFact> AwakeBy)> ReadAccessAsync(SqlScope sql, DateTimeOffset now, CancellationToken ct)
@@ -52,11 +55,11 @@ public static class NasPlanStore
     public static async Task<WindowRow?> ReadWindowAsync(SqlTx tx, Guid id, CancellationToken ct) =>
         (await tx.QueryAsync("select id, days, from_min, to_min, label from windows where id = $1", static r => new WindowRow(r.GetGuid(0), r.GetInt16(1), r.GetInt32(2), r.GetInt32(3), r.GetString(4)), ct, id)).FirstOrDefault();
 
-    public static ValueTask<int> InsertWindowAsync(SqlTx tx, Guid id, NasInput.Window w, CancellationToken ct) =>
-        tx.ExecAsync("insert into windows (id, days, from_min, to_min, label) values ($1, $2, $3, $4, $5)", ct, id, (short)w.Days, w.FromMin, w.ToMin, w.Label);
+    public static ValueTask<int> InsertWindowAsync(SqlTx tx, Guid id, NasInput.Window w, DateTimeOffset at, string by, CancellationToken ct) =>
+        tx.ExecAsync("insert into windows (id, days, from_min, to_min, label, created_at, created_by) values ($1, $2, $3, $4, $5, $6, $7)", ct, id, (short)w.Days, w.FromMin, w.ToMin, w.Label, at, by);
 
-    public static ValueTask<int> UpdateWindowAsync(SqlTx tx, Guid id, NasInput.Window w, CancellationToken ct) =>
-        tx.ExecAsync("update windows set days = $2, from_min = $3, to_min = $4, label = $5 where id = $1", ct, id, (short)w.Days, w.FromMin, w.ToMin, w.Label);
+    public static ValueTask<int> UpdateWindowAsync(SqlTx tx, Guid id, NasInput.Window w, DateTimeOffset at, string by, CancellationToken ct) =>
+        tx.ExecAsync("update windows set days = $2, from_min = $3, to_min = $4, label = $5, updated_at = $6, updated_by = $7 where id = $1", ct, id, (short)w.Days, w.FromMin, w.ToMin, w.Label, at, by);
 
     public static ValueTask<int> DeleteWindowAsync(SqlTx tx, Guid id, CancellationToken ct) => tx.ExecAsync("delete from windows where id = $1", ct, id);
 
