@@ -24,7 +24,7 @@ public sealed class NasRulesPage(ReadNasAccess read, EndNasLeaseFromSettings end
 
     private static readonly Column<RuleRow>[] RuleColumns =
     [
-        new("nas.rule.app", static (ref Html h, RuleRow r) => h.Text(r.App)) { Link = static (ref Html h, RuleRow r) => h.SetUrl(Attr.Href, Address + "/", r.App) },
+        new("nas.rule.app", static (ref Html h, RuleRow r) => h.Text(r.App)) { Link = static (ref Html h, RuleRow r) => { h.SetUrl(Attr.Href, Address + "/", r.App); PlanPageParts.OpenAsDialog(ref h); } },
         new("nas.rule.kind", static (ref Html h, RuleRow r) => h.T("nas.kind." + r.Kind)),
         new("nas.rule.every", static (ref Html h, RuleRow r) => { if (r.EveryMinutes == 0) h.T("nas.rule.no_limit"); else h.T("nas.rule.minutes", ("n", r.EveryMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture))); }),
         new("nas.rule.hours", static (ref Html h, RuleRow r) => { if (r.HoursFrom == r.HoursTo) h.T("nas.rule.all_day"); else h.Text(PlanPageParts.Span(r.HoursFrom, r.HoursTo)); }),
@@ -67,12 +67,12 @@ public sealed class NasRulesPage(ReadNasAccess read, EndNasLeaseFromSettings end
     public override void Define(PageBody page)
     {
         page.Title("nas.rules_title").Sub("nas.rules_intro").Layout("narrow stack").Back("/settings");
-        page.Add(new ActionBar(null, null, new LinkButton(NewAddress, "nas.rule.add", ButtonKind.Primary) { IconName = Ic.Plus }));
+        page.Add(new ActionBar(null, null, new LinkButton(NewAddress, "nas.rule.add", ButtonKind.Primary) { IconName = Ic.Plus, Dialog = true }));
         page.Add(new Card("nas.awake", new Table<ConnectionFact>(_view.AwakeBy, AwakeColumns, "nas.awake.empty") { LabelKey = "nas.awake", Empty = new EmptyState(Ic.Check, "nas.awake.empty") }));
         page.Add(new Card("nas.rules", new Table<RuleRow>(_view.Rules, RuleColumns, "nas.rule.empty")
         {
             LabelKey = "nas.rules",
-            Empty = new EmptyState(Ic.Key, "nas.rule.empty", null, NewAddress, "nas.rule.add"),
+            Empty = new EmptyState(Ic.Key, "nas.rule.empty", null, NewAddress, "nas.rule.add") { Dialog = true },
             Actions = static (ref Html h, RuleRow r) =>
             {
                 RowAction.Link(ref h, Address + "/", r.App, "", "common.edit", Ic.Edit);
@@ -129,7 +129,7 @@ public abstract class NasRuleFormPage(ReadNasRule readOne, SaveNasRule save) : P
         page.Title(titleKey).AddDialog(new DialogCard(titleKey, NasRulesPage.Address,
             [new ProblemNotice(Form.Problem), new Form(r is null ? NasRulesPage.NewAddress : $"{NasRulesPage.Address}/{r.App}", [.. fields]) { Id = id }],
             // deleting stands here too: a phone's row has no menu (the base's menu takes a Guid, a rule's key is its app name)
-            r is null ? [] : [new LinkButton($"{NasRulesPage.Address}/{r.App}/delete", "common.delete", ButtonKind.QuietDanger) { IconName = Ic.Trash }],
+            r is null ? [] : [new LinkButton($"{NasRulesPage.Address}/{r.App}/delete", "common.delete", ButtonKind.QuietDanger) { IconName = Ic.Trash, Dialog = true }],
             [new LinkButton(NasRulesPage.Address, "common.cancel", ButtonKind.Quiet) { IconName = Ic.X }, new Button("common.save") { FormId = id, IconName = Ic.Check }]));
     }
 

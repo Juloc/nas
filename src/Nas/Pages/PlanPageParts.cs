@@ -20,5 +20,8 @@ internal static class PlanPageParts
         if (by.Length > 0) { h.Text(" · "); h.Text(by); }
     }
 
+    /// <summary>Marks the link being written (a row's title) as one that opens its page as a dialog over the list; without script it stays a link to the page.</summary>
+    public static void OpenAsDialog(ref Html h) { h.Use("c/DialogHost.js"); h.Flag(Attr.DataDialog); }
+
     public static string Span(int from, int to) => NasInput.FormatTime(from) + " – " + NasInput.FormatTime(to);
 }

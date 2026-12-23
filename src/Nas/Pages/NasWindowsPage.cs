@@ -20,7 +20,7 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
 
     private static readonly Column<WindowRow>[] Columns =
     [
-        new("nas.win.label", static (ref Html h, WindowRow w) => h.Text(w.Label)) { Link = static (ref Html h, WindowRow w) => h.SetUrl(Attr.Href, Address + "/", w.Id) },
+        new("nas.win.label", static (ref Html h, WindowRow w) => h.Text(w.Label)) { Link = static (ref Html h, WindowRow w) => { h.SetUrl(Attr.Href, Address + "/", w.Id); PlanPageParts.OpenAsDialog(ref h); } },
         new("nas.win.days", static (ref Html h, WindowRow w) =>
         {
             var first = true;
@@ -57,13 +57,13 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
     public override void Define(PageBody page)
     {
         page.Title("nas.windows_title").Sub("nas.windows_intro").Layout("narrow stack").Back("/settings");
-        if (_plan.CanAdd) page.Add(new ActionBar(null, null, new LinkButton(NasWindowEditPage.NewAddress, "nas.win.add", ButtonKind.Primary) { IconName = Ic.Plus }));
+        if (_plan.CanAdd) page.Add(new ActionBar(null, null, new LinkButton(NasWindowEditPage.NewAddress, "nas.win.add", ButtonKind.Primary) { IconName = Ic.Plus, Dialog = true }));
         page.Add(new Card("nas.win.list", new Table<WindowRow>(_plan.Windows, Columns, "nas.win.empty")
         {
             LabelKey = "nas.win.list",
-            RowMenu = new TableMenu<WindowRow>(static w => w.Id, MenuItem.Link("common.edit", Address + "/" + TableMenu<WindowRow>.IdMark, Ic.Edit),
-                MenuItem.Link("common.delete", Address + "/" + TableMenu<WindowRow>.IdMark + "/delete", Ic.Trash, danger: true)) { PhoneOnly = true },
-            Empty = new EmptyState(Ic.Clock, "nas.win.empty", "nas.win.empty_text", NasWindowEditPage.NewAddress, "nas.win.add"),
+            RowMenu = new TableMenu<WindowRow>(static w => w.Id, MenuItem.Link("common.edit", Address + "/" + TableMenu<WindowRow>.IdMark, Ic.Edit, dialog: true),
+                MenuItem.Link("common.delete", Address + "/" + TableMenu<WindowRow>.IdMark + "/delete", Ic.Trash, danger: true, dialog: true)) { PhoneOnly = true },
+            Empty = new EmptyState(Ic.Clock, "nas.win.empty", "nas.win.empty_text", NasWindowEditPage.NewAddress, "nas.win.add") { Dialog = true },
             Actions = static (ref Html h, WindowRow w) =>
             {
                 RowAction.Link(ref h, Address + "/", w.Id, "", "common.edit", Ic.Edit);
