@@ -20,9 +20,12 @@ public sealed class NasHistoryPage(ReadNasHistory read) : Page
 
     private int _filter;
 
+    /// <summary>The app wanted to put the NAS to sleep and did not: written as "refused", but nobody was refused anything.</summary>
+    private static bool StayedAwake(EventRow e) => e.Kind == "refused" && e.Detail.StartsWith("sleep_", StringComparison.Ordinal);
+
     private static void Title(ref Html h, EventRow e)
     {
-        h.T("nas.event.kind." + e.Kind);
+        h.T("nas.event.kind." + (StayedAwake(e) ? "stayed" : e.Kind));
         if (e.App.Length > 0) h.Text(" · " + e.App);
     }
 
@@ -35,6 +38,7 @@ public sealed class NasHistoryPage(ReadNasHistory read) : Page
 
     private static void Mark(ref Html h, EventRow e)
     {
+        if (StayedAwake(e)) return;
         if (e.Kind == "refused") Badge.Gone("nas.history.refused").Write(ref h);
         else if (e.Kind == "read_failed") Badge.Danger("nas.history.failed_one").Write(ref h);
     }

@@ -20,7 +20,7 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
 
     private static readonly Column<WindowRow>[] Columns =
     [
-        new("nas.win.label", static (ref Html h, WindowRow w) => h.Text(w.Label)),
+        new("nas.win.label", static (ref Html h, WindowRow w) => h.Text(w.Label)) { Link = static (ref Html h, WindowRow w) => h.SetUrl(Attr.Href, Address + "/", w.Id) },
         new("nas.win.days", static (ref Html h, WindowRow w) =>
         {
             var first = true;
@@ -58,7 +58,9 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
         if (_plan.CanAdd) page.Action(new LinkButton(NasWindowEditPage.NewAddress, "nas.win.add", ButtonKind.Primary) { IconName = Ic.Plus });
         page.Add(new Card("nas.win.list", new Table<WindowRow>(_plan.Windows, Columns, "nas.win.empty")
         {
-            LabelKey = "nas.win.list", ShowActionsOnPhone = true,
+            LabelKey = "nas.win.list",
+            RowMenu = new TableMenu<WindowRow>(static w => w.Id, MenuItem.Link("common.edit", Address + "/" + TableMenu<WindowRow>.IdMark, Ic.Edit),
+                MenuItem.Link("common.delete", Address + "/" + TableMenu<WindowRow>.IdMark + "/delete", Ic.Trash, danger: true)) { PhoneOnly = true },
             Empty = new EmptyState(Ic.Clock, "nas.win.empty", "nas.win.empty_text", NasWindowEditPage.NewAddress, "nas.win.add"),
             Actions = static (ref Html h, WindowRow w) =>
             {
@@ -72,8 +74,7 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
             new Form(Address,
                 new HiddenField("do", "care"),
                 new FormControl("care_from", "nas.care_from", Form, ControlKind.Time, 5, NasInput.FormatTime(_plan.Care.FromMin)).Hint("nas.care_hint"),
-                new FormControl("care_to", "nas.care_to", Form, ControlKind.Time, 5, NasInput.FormatTime(_plan.Care.ToMin)),
-                new Button("common.save") { IconName = Ic.Check }) { Id = "nas-care" }));
+                new FormControl("care_to", "nas.care_to", Form, ControlKind.Time, 5, NasInput.FormatTime(_plan.Care.ToMin))) { Id = "nas-care", Autosave = true }));
 
         var skipped = _plan.SkipDate == _plan.Today;
         var staying = _plan.StayUntil is { } until && until > _plan.Now;
@@ -89,7 +90,7 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
         quick.Add(skipped
             ? new Form(Address, new HiddenField("do", "skip_clear"), new Notice("ok", new T("nas.quick.skipped")), new Button("nas.quick.skip_clear", ButtonKind.Tonal) { IconName = Ic.X }) { Id = "nas-skip-clear" }
             : new Form(Address, new HiddenField("do", "skip"), new Notice("", new T("nas.quick.skip_text")), new Button("nas.quick.skip", ButtonKind.Tonal) { IconName = Ic.Pause }) { Id = "nas-skip" });
-        page.Add(new Card("nas.quick", [.. quick]));
+        page.Add(new Card("nas.quick", new El(Tag.Div, [.. quick]).Class("stack").Class("l")));          // two forms: a card alone puts no room between its parts
     }
 
     private int TimeOfDay(DateTimeOffset at)

@@ -78,7 +78,6 @@ public sealed class NasAccessPage(ReadNasSettings read, SaveNasAccess saveAccess
         page.Add(new Card("nas.automatics",
             new Form(Address,
                 new HiddenField("do", "automatics"),
-                new FormSwitch("automatics", "nas.automatics_label", Form, _cfg.Automatics, "nas.automatics_hint"),
-                new Button("common.save") { IconName = Ic.Check }) { Id = auto }));
+                new FormSwitch("automatics", "nas.automatics_label", Form, _cfg.Automatics, "nas.automatics_hint")) { Id = auto, Autosave = true }));
     }
 }
