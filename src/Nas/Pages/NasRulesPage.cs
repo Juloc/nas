@@ -54,7 +54,7 @@ public sealed class NasRulesPage(ReadNasAccess read) : Page
     public override void Define(PageBody page)
     {
         page.Title("nas.rules_title").Sub("nas.rules_intro").Layout("narrow stack").Back("/settings");
-        page.Action(new LinkButton(NewAddress, "nas.rule.add", ButtonKind.Primary) { IconName = Ic.Plus });
+        page.Add(new ActionBar(null, null, new LinkButton(NewAddress, "nas.rule.add", ButtonKind.Primary) { IconName = Ic.Plus }));
         page.Add(new Card("nas.awake", new Table<ConnectionFact>(_view.AwakeBy, AwakeColumns, "nas.awake.empty") { LabelKey = "nas.awake", Empty = new EmptyState(Ic.Check, "nas.awake.empty") }));
         page.Add(new Card("nas.rules", new Table<RuleRow>(_view.Rules, RuleColumns, "nas.rule.empty")
         {

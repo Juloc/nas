@@ -55,7 +55,7 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
     public override void Define(PageBody page)
     {
         page.Title("nas.windows_title").Sub("nas.windows_intro").Layout("narrow stack").Back("/settings");
-        if (_plan.CanAdd) page.Action(new LinkButton(NasWindowEditPage.NewAddress, "nas.win.add", ButtonKind.Primary) { IconName = Ic.Plus });
+        if (_plan.CanAdd) page.Add(new ActionBar(null, null, new LinkButton(NasWindowEditPage.NewAddress, "nas.win.add", ButtonKind.Primary) { IconName = Ic.Plus }));
         page.Add(new Card("nas.win.list", new Table<WindowRow>(_plan.Windows, Columns, "nas.win.empty")
         {
             LabelKey = "nas.win.list",
