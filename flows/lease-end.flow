@@ -3,6 +3,6 @@ open /settings/nas/rules
 expect text Running leases
 press More actions for this row | End
 # on a phone this is the entry of the open menu; on a wide screen the lease has ended already and the place in the menu is pressed
-press End | Wake rules
+press End | Wake rules*
 open /settings/nas/history
 expect text Ended here

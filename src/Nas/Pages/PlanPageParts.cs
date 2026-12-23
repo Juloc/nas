@@ -9,6 +9,9 @@ internal static class PlanPageParts
     /// <summary>A refusal with wrong fields shows the form again with each field marked; any other refusal is shown at the top of the form (FORM-02).</summary>
     public static PageResult Again(Error e) => e.Fields is { Count: > 0 } ? PageResult.ShowAgain(e) : PageResult.Again(e);
 
+    /// <summary>The button of a form in a card as wide as its words, at the end of the card (the base's <c>form-actions</c>): alone in the form it would be as wide as the screen.</summary>
+    public static IComponent Actions(Button button) => new El(Tag.Div, button).Class("form-actions");
+
     /// <summary>The cell "Erstellt" or "Geändert": the moment and, when known, " · " and the name; "–" when the moment is not known.</summary>
     public static void Made(ref Html h, DateTimeOffset? at, string by)
     {

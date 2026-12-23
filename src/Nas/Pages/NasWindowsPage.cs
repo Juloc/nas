@@ -84,14 +84,14 @@ public sealed class NasWindowsPage(ReadNasPlan read, SaveNasCare saveCare, StayN
         if (staying)
             quick.Add(new Form(Address, new HiddenField("do", "stay_clear"),
                 new Notice("ok", new Say("nas.quick.staying", ("time", NasInput.FormatTime(TimeOfDay(_plan.StayUntil!.Value))))),
-                new Button("nas.quick.stay_clear", ButtonKind.Quiet) { IconName = Ic.X }) { Id = "nas-stay-clear" });
+                PlanPageParts.Actions(new Button("nas.quick.stay_clear", ButtonKind.Quiet) { IconName = Ic.X })) { Id = "nas-stay-clear" });
         else
             quick.Add(new Form(Address, new HiddenField("do", "stay"),
                 new FormControl("until", "nas.quick.until", Form, ControlKind.Time, 5, "23:00").Hint("nas.quick.until_hint"),
-                new Button("nas.quick.stay") { IconName = Ic.Moon }) { Id = "nas-stay" });
+                PlanPageParts.Actions(new Button("nas.quick.stay") { IconName = Ic.Moon })) { Id = "nas-stay" });
         quick.Add(skipped
-            ? new Form(Address, new HiddenField("do", "skip_clear"), new Notice("ok", new T("nas.quick.skipped")), new Button("nas.quick.skip_clear", ButtonKind.Tonal) { IconName = Ic.X }) { Id = "nas-skip-clear" }
-            : new Form(Address, new HiddenField("do", "skip"), new Notice("", new T("nas.quick.skip_text")), new Button("nas.quick.skip", ButtonKind.Tonal) { IconName = Ic.Pause }) { Id = "nas-skip" });
+            ? new Form(Address, new HiddenField("do", "skip_clear"), new Notice("ok", new T("nas.quick.skipped")), PlanPageParts.Actions(new Button("nas.quick.skip_clear", ButtonKind.Tonal) { IconName = Ic.X })) { Id = "nas-skip-clear" }
+            : new Form(Address, new HiddenField("do", "skip"), new Notice("", new T("nas.quick.skip_text")), PlanPageParts.Actions(new Button("nas.quick.skip", ButtonKind.Tonal) { IconName = Ic.Pause })) { Id = "nas-skip" });
         page.Add(new Card("nas.quick", new El(Tag.Div, [.. quick]).Class("stack").Class("l")));          // two forms: a card alone puts no room between its parts
     }
 

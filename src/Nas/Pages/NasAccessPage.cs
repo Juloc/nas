@@ -73,7 +73,7 @@ public sealed class NasAccessPage(ReadNasSettings read, SaveNasAccess saveAccess
                 new FormControl("password", "nas.password", Form, ControlKind.Password, 200).Hint(_cfg.HasPassword ? "nas.password_stored_hint" : "nas.password_new_hint").Hints("new-password").Reveal().NoEcho(),
                 new Notice(_cfg.HasPassword ? "ok" : "warn", new T(_cfg.HasPassword ? "nas.password_stored" : "nas.password_missing")),
                 result,
-                new Button("nas.save_check") { IconName = Ic.Check }) { Id = access, Confirms = SaveNasAccess.Purpose }));
+                PlanPageParts.Actions(new Button("nas.save_check") { IconName = Ic.Check })) { Id = access, Confirms = SaveNasAccess.Purpose }));
 
         page.Add(new Card("nas.automatics",
             new Form(Address,
