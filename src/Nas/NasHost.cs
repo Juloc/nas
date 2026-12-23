@@ -48,8 +48,8 @@ public static class NasHost
             Scopes = [new(NasDoor.StatusScope, "connect.scope.nas_status"), new(NasDoor.WakeScope, "connect.scope.nas_wake"), new(NasDoor.BackupScope, "connect.scope.nas_backup"), ConnectScope.Tools],
         },
         Doors = [NasDoor.Door],
-        // this app asks the hub for the right to send requests to the host agent (the waker, PLAN 5)
-        HubScopes = [HubRights.Agent],
+        // this app asks the hub for the right to send requests to the host agent (the waker, PLAN 5) and to read the machines it can ask
+        HubScopes = [HubRights.Agent, HubRights.Hosts],
         Embeddable = true,                // JulOS shows NAS as a window of its desktop (SHELL-04): frame-ancestors only the linked hub
     };
 
@@ -67,6 +67,7 @@ public static class NasHost
         builder.Services.AddSingleton<ICycleStore, PgCycleStore>();
         builder.Services.TryAddSingleton<IHubLinkSource, HubLinkSource>();
         builder.Services.TryAddSingleton(_ => JulosHttp.Create());
+        builder.Services.TryAddSingleton<IJulosHosts, JulosHosts>();          // TryAdd: a test registers its own before
         builder.Services.TryAddSingleton<IWaker, JulosAgentWaker>();      // asks the JulOS host agent through the hub; without the hub, the machine, the person or the target it wakes nothing and says "kein Wecker eingerichtet"
         builder.Services.AddSingleton(sp => new NasCycle(sp.GetRequiredService<ICycleStore>(), sp.GetRequiredService<NasAdapters>(), sp.GetRequiredService<TimeProvider>(), () => sp.GetRequiredService<Zones>().Default));
         builder.Services.AddSingleton<WakeSignal>();

@@ -44,6 +44,6 @@ public static class AiRecords
     public static JsonObject Place(NasConfig c) => new()
     {
         ["address"] = c.Address, ["mac"] = c.Mac, ["broadcast"] = c.Broadcast, ["dsmPort"] = c.DsmPort, ["dsmHttps"] = c.DsmHttps, ["trustOwnCert"] = c.TrustOwnCert, ["shares"] = List(c.Shares),
-        ["permanentClients"] = List(c.PermanentClients), ["julosHost"] = c.JulosHost, ["julosPerson"] = c.JulosPerson, ["wolTarget"] = c.WolTarget,
+        ["permanentClients"] = List(c.PermanentClients), ["julosHost"] = c.JulosHost, ["wolTarget"] = c.WolTarget,
     };
 }

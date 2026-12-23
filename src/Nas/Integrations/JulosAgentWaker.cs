@@ -34,10 +34,11 @@ public sealed class HubLinkSource(HubKeyStore keys, AppConnections connections) 
     }
 }
 
-/// <summary>The scope name this app asks of the hub besides the sign-in (<c>BaseAppOptions.HubScopes</c>): the right to send requests to the host agent.</summary>
+/// <summary>The scope names this app asks of the hub besides the sign-in (<c>BaseAppOptions.HubScopes</c>): the right to send requests to the host agent, and the right to read the person's machines.</summary>
 public static class HubRights
 {
     public const string Agent = "agent";
+    public const string Hosts = "hosts";
 }
 
 /// <summary>The one HTTP client of the waker: no redirect (the hub's key goes only where it was given), no proxy, no cookie, short times. Kept apart so a test hands in a handler.</summary>
@@ -122,7 +123,7 @@ public sealed class JulosAgentWaker(IHubLinkSource links, JulosHttp http) : IWak
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or InvalidDataException && !ct.IsCancellationRequested) { return Of(NasErrors.HubUnreachable); }
     }
 
-    private static async Task<string> ReadAsync(HttpResponseMessage response, CancellationToken ct)
+    internal static async Task<string> ReadAsync(HttpResponseMessage response, CancellationToken ct)
     {
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var buffer = new MemoryStream();

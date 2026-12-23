@@ -49,7 +49,7 @@ public sealed class NasCheckConnection(Npgsql.NpgsqlDataSource db, NasStore stor
 
 /// <summary>Changes where the NAS is (address, shares, wake target). Where traffic goes: Dangerous, it always asks the owner. The account and its password are not part of it.</summary>
 [Tool]
-public sealed class NasSavePlace(TimeProvider clock) : SaveNasPlace(clock)
+public sealed class NasSavePlace(TimeProvider clock, Base.Accounts.HubPeople people, IJulosHosts hosts) : SaveNasPlace(clock, people, hosts)
 {
     public override ServiceInfo Info => base.Info with { Danger = Danger.Dangerous };
 }

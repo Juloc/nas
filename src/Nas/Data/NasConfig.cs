@@ -4,13 +4,13 @@ namespace Nas;
 
 /// <summary>
 /// The row of the one NAS as the app reads it (migration 001). The sealed password is NOT here: only whether there is one (<see cref="HasPassword"/>), so no page, log or event can ever show it.
-/// The loop gets the opened password separately (<see cref="NasSecret"/>) and only for the moment it logs in.
+/// The loop gets the opened password separately (<see cref="NasSecret"/>) and only for the moment it logs in. The person's sub (<c>JulosPerson</c>) is in no answer of a tool.
 /// </summary>
 public sealed record NasConfig(
     string Kind, string Address, string Mac, string Broadcast, string[] Shares, int DsmPort, bool DsmHttps, bool TrustOwnCert,
     string AccountName, bool HasPassword, bool Automatics, int MinAwakeMinutes, int GraceMinutes, int DailyWakeCap,
     int CareFrom, int CareTo, DateOnly? SkipDate, DateTimeOffset? StayUntil, DateTimeOffset? AwakeSince, DateTimeOffset? LastActiveAt, string? LastError, string[] PermanentClients,
-    string JulosHost = "", string JulosPerson = "", string WolTarget = "nas", DateTimeOffset? WakeSentAt = null, string WakeApp = "", string WakePerson = "", int TypicalWakeSeconds = 120, string LastReasons = "", DateTimeOffset? LastProbeAt = null, IReadOnlyList<ConnectionFact>? AwakeBy = null)
+    string JulosHost = "", [property: System.Text.Json.Serialization.JsonIgnore] string JulosPerson = "", string WolTarget = "nas", DateTimeOffset? WakeSentAt = null, string WakeApp = "", string WakePerson = "", int TypicalWakeSeconds = 120, string LastReasons = "", DateTimeOffset? LastProbeAt = null, IReadOnlyList<ConnectionFact>? AwakeBy = null)
 {
     /// <summary>The columns <see cref="From"/> reads, in this order. The sealed password is never selected here.</summary>
     public const string Columns =

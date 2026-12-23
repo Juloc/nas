@@ -1,3 +1,4 @@
+using Base.Data;
 using Base.Service;
 using Microsoft.Extensions.DependencyInjection;
 using Nas.Plan;
@@ -47,6 +48,7 @@ public class MadeByTests
             await tx.CommitAsync(default);
             k.ToolToken = token.Token;
         }
+        await k.SqlAsync($"insert into freed_tools (user_id, tool, mode, freed_at) values ('{owner.Id}', 'nas_save_window', 'free', now())");
         var saved = await k.CallAsync("nas_save_window", new { label = "Evening", days = new[] { "1" }, from = "18:00", to = "19:00" });
         Assert.False(saved.Error, saved.Text);
         Assert.Equal("Test Owner", await k.ScalarAsync<string>("select created_by from windows"));

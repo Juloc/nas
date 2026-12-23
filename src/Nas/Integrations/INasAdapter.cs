@@ -49,7 +49,7 @@ public static class NasErrors
     public const string Unreachable = "nas.unreachable", AuthFailed = "nas.auth_failed", TwoStep = "nas.two_step", Denied = "nas.denied",
         ApiUnsupported = "nas.api_unsupported", UnknownAnswer = "nas.unknown_answer", NotConfigured = "nas.not_configured", NoWaker = "nas.no_waker",
         // the waker through the hub (PLAN 5): what can go wrong between this app, the hub, the host agent and the packet
-        NoAgentRight = "nas.no_agent_right", HubDenied = "nas.hub_denied", HubUnreachable = "nas.hub_unreachable", HubBusy = "nas.hub_busy", HostNotFound = "nas.host_not_found", UnknownPerson = "nas.unknown_person",
+        NoAgentRight = "nas.no_agent_right", HubDenied = "nas.hub_denied", HubUnreachable = "nas.hub_unreachable", HubBusy = "nas.hub_busy", HostsUnreadable = "nas.hosts_unreadable", HostNotFound = "nas.host_not_found", UnknownPerson = "nas.unknown_person",
         NoAgent = "nas.no_agent", AgentOffline = "nas.agent_offline", AgentBadAnswer = "nas.agent_bad_answer", AgentTimeout = "nas.agent_timeout",
         WakerRefused = "nas.waker_refused", WakerBusy = "nas.waker_busy", WakerFailed = "nas.waker_failed",
         // the own Wake-on-LAN target on the agent (agent 0.14.2): a fifth target, a MAC or broadcast the agent refuses, an agent too old for it
