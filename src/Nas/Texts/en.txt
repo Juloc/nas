@@ -104,7 +104,7 @@ err.nas.host_key_failed = The SSH host key of the NAS could not be read. Check t
 err.backup_not_found = No backup target has been made yet.
 
 aitool.nas_wake.title = Wake the NAS
-aitool.nas_wake.text = The AI wakes the NAS for at most 10 minutes, once an hour at most, only between 07:00 and 23:00. The app's own limits still hold.
+aitool.nas_wake.text = The AI wakes the NAS or keeps it awake, for up to 2 hours. It wakes it from sleep at most once an hour.
 aitool.nas_release.title = End the NAS lease
 aitool.nas_release.text = The AI ends the lease it made, so the NAS may sleep again.
 

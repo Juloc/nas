@@ -180,7 +180,8 @@ public class LeaseDoorTests
     {
         await using var k = await DoorKit.StartAsync();
         var (docker, _) = await k.ConnectAsync("docker", Both);
-        k.Tcp.Up = true;          // noon, outside the rule's 03:00-05:00, no person
+        await k.SqlAsync("update rules set hours_from = 180, hours_to = 300 where app = 'docker'");          // hours the owner set himself; the rule has none by itself
+        k.Tcp.Up = true;          // noon, outside them, no person
         var asked = await k.SendAsync(HttpMethod.Post, "/leases", docker, new { reason = "Sicherung jetzt", minutes = 120 });
         Assert.True(asked.Status is HttpStatusCode.OK or HttpStatusCode.Created or HttpStatusCode.Accepted, asked.Status.ToString());
         Assert.Equal("awake", asked.Body.GetProperty("state").GetString());
@@ -190,10 +191,11 @@ public class LeaseDoorTests
     }
 
     [Fact]
-    public async Task The_ai_does_not_wake_in_the_quiet_hours()
+    public async Task Hours_the_owner_sets_for_the_ai_still_hold_for_a_wake()
     {
         await using var k = await DoorKit.StartAsync();
         var (ai, _) = await k.ConnectAsync("ai", Both);
+        await k.SqlAsync("update rules set hours_from = 420, hours_to = 1380 where app = 'ai'");
         k.Clock.Advance(TimeSpan.FromHours(12));          // midnight
         var night = await k.SendAsync(HttpMethod.Post, "/leases", ai, new { reason = "at night" });
         Assert.Equal(HttpStatusCode.Forbidden, night.Status);
@@ -244,6 +246,22 @@ public class LeaseDoorTests
         var events = await k.EventsAsync();
         Assert.Contains(events, e => e is ("refused", "stranger", "", "wake_not_allowed:x"));
         Assert.Contains(events, e => e is ("refused", "files", "", "paused:x"));
+    }
+
+    [Fact]
+    public async Task The_backup_and_the_ai_wake_at_any_hour_and_a_persons_click_wakes_with_the_automatics_off()
+    {
+        await using var k = await DoorKit.StartAsync();
+        var (docker, _) = await k.ConnectAsync("docker", Both);
+        var (ai, _) = await k.ConnectAsync("ai", Both);
+        var (files, _) = await k.ConnectAsync("files", Both);
+        Assert.Equal(HttpStatusCode.Accepted, (await k.SendAsync(HttpMethod.Post, "/leases", docker, new { reason = "Sicherung jetzt" })).Status);          // noon, nobody pressed
+        k.Clock.Advance(TimeSpan.FromHours(14));          // 02:00
+        Assert.Equal(HttpStatusCode.Accepted, (await k.SendAsync(HttpMethod.Post, "/leases", ai, new { reason = "at night" })).Status);
+        await k.SqlAsync("update nas set automatics = false");
+        k.Clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(HttpStatusCode.Accepted, (await k.SendAsync(HttpMethod.Post, "/leases", files, new { reason = "open a folder", confirmed = true, person = "person-1" })).Status);
+        Assert.Equal(3, k.Waker.Sent.Count);
     }
 
     [Fact]
@@ -431,6 +449,14 @@ public class LeaseDoorTests
         var again = await k.CallAsync("nas_wake", new { reason = "again" });
         Assert.True(again.Error);
         Assert.Contains("too_soon", again.Text);
+        Assert.Single(k.Waker.Sent);
+
+        // an awake NAS gives the lease at once, for the minutes asked, two hours at most
+        k.Tcp.Up = true;
+        k.Clock.Advance(TimeSpan.FromMinutes(5));          // the first wake is no longer under way
+        var hold = await k.CallAsync("nas_wake", new { reason = "a long read", minutes = 600 });
+        Assert.False(hold.Error, hold.Text);
+        Assert.Equal(k.Clock.GetUtcNow().AddMinutes(120), await k.ScalarAsync<DateTimeOffset>("select max(until) from leases"));
         Assert.Single(k.Waker.Sent);
 
         // the undo is the release; it ends only the AI's own lease, and twice is an error, never "ok" for nothing

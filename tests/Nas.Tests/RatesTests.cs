@@ -20,9 +20,11 @@ public class RatesTests
     }
 
     [Fact]
-    public void An_ask_app_is_refused_without_the_click_even_when_the_nas_is_awake()
+    public void An_awake_nas_gives_every_app_with_a_rule_its_lease_without_a_click_or_a_wait()
     {
-        Assert.False(Rates.Check(Files, Ask("files", awake: true), None, At(12), Utc, 12).Allowed);
+        Assert.True(Rates.Check(Files, Ask("files", awake: true), None, At(12), Utc, 12).Allowed);
+        Assert.True(Rates.Check(Care, Ask("care", awake: true), None, At(12), Utc, 12).Allowed);
+        Assert.Equal(WakeCodes.NotAllowed, Rates.Check(null, Ask("stranger", awake: true), None, At(12), Utc, 12).Code);
     }
 
     [Fact]
@@ -44,9 +46,9 @@ public class RatesTests
     }
 
     [Fact]
-    public void The_ai_rate_also_holds_when_the_nas_is_already_awake()
+    public void The_ai_rate_counts_only_wakes_not_leases_on_an_awake_nas()
     {
-        Assert.False(Rates.Check(Ai, Ask("ai", awake: true), new WakeHistory(At(12), 0), At(12, 30), Utc, 12).Allowed);
+        Assert.True(Rates.Check(Ai, Ask("ai", awake: true), new WakeHistory(At(12), 0), At(12, 30), Utc, 12).Allowed);
     }
 
     [Fact]
@@ -132,13 +134,13 @@ public class RatesTests
     }
 
     [Fact]
-    public void A_persons_click_is_held_to_no_automatic_limit_of_the_app_only_to_the_pause_switch_for_a_real_wake()
+    public void A_persons_click_always_wakes_also_with_the_automatics_off()
     {
         var click = new WakeAsk("docker", true, false, false, true, false, ByPerson: true);
         Assert.True(Rates.Check(Docker, click, None, At(14), Utc, 12).Allowed);          // outside its hours
         Assert.True(Rates.Check(Docker, click, new WakeHistory(At(13, 30), 1), At(14), Utc, 12).Allowed);          // within its least time
         Assert.True(Rates.Check(Docker, click, new WakeHistory(null, 12), At(14), Utc, 12).Allowed);          // past the daily cap
-        Assert.Equal(WakeCodes.Paused, Rates.Check(Docker, click with { AutomaticsOn = false }, None, At(14), Utc, 12).Code);
+        Assert.True(Rates.Check(Docker, click with { AutomaticsOn = false }, None, At(14), Utc, 12).Allowed);
         Assert.True(Rates.Check(Docker, click with { AutomaticsOn = false, NasAwake = true }, None, At(14), Utc, 12).Allowed);
         // the AI's tool path says confirmed but is no person's click: its hours still hold
         Assert.Equal(WakeCodes.QuietHours, Rates.Check(Ai, Ask("ai", confirmed: true), None, At(2), Utc, 12).Code);

@@ -104,7 +104,7 @@ err.nas.host_key_failed = Der SSH-Hostschlüssel des NAS ließ sich nicht lesen.
 err.backup_not_found = Es wurde noch kein Sicherungsziel angelegt.
 
 aitool.nas_wake.title = NAS wecken
-aitool.nas_wake.text = Die KI weckt das NAS für höchstens 10 Minuten, höchstens einmal pro Stunde und nur zwischen 07:00 und 23:00 Uhr. Die Grenzen der App gelten weiter.
+aitool.nas_wake.text = Die KI weckt das NAS oder hält es wach, bis zu 2 Stunden. Aus dem Schlaf weckt sie es höchstens einmal pro Stunde.
 aitool.nas_release.title = NAS-Frist beenden
 aitool.nas_release.text = Die KI beendet die Frist, die sie gemacht hat, damit das NAS wieder schlafen darf.
 

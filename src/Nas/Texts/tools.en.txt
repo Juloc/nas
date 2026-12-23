@@ -2,7 +2,8 @@
 # One line per tool, the key is the name of the tool (the class name in snake case); "tool.argument" describes one argument.
 # A tool without a line here stops the start, and so does a line for a tool or an argument that does not exist.
 nas_status = Tells whether the home NAS is asleep, waking or awake, since when and until when, and which shares are ready. It only reads what the app already knows: it never wakes the NAS. Use it before nas_wake.
-nas_wake = Wakes the NAS for at most 10 minutes. Use only when a task needs files on the NAS and nas_status says it is asleep; at most once an hour, and not at night. It returns a lease id; the NAS needs about two minutes to start. This changes the power state of a machine.
+nas_wake = Wakes the NAS, or keeps it awake, for 10 minutes or for the minutes you give. Use only when a task needs files on the NAS. A sleeping NAS is woken at most once an hour; an awake one gives the lease at any time. It returns a lease id; the NAS needs about two minutes to start. This changes the power state of a machine.
+nas_wake.minutes = How long the NAS stays awake for this task, 1 to 120. Default 10.
 nas_wake.reason = Why the NAS is needed, in a few words, for the history. Optional.
 nas_release = Ends the lease that nas_wake made, so the NAS may go to sleep again when nothing else needs it. Takes the lease id that nas_wake returned.
 nas_release.id = The lease id that nas_wake returned.
