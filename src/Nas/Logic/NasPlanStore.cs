@@ -22,14 +22,14 @@ public static class NasPlanStore
     private const string RuleColumns = "app, kind, wake_every_min, hours_from, hours_to, lease_minutes, lease_max, created_at, created_by, updated_at, updated_by";
 
     public static async Task<RuleRow?> ReadRuleAsync(SqlTx tx, string app, CancellationToken ct) =>
-        (await tx.QueryAsync($"select {RuleColumns} from rules where app = $1", RuleOf, ct, app)).FirstOrDefault();
+        (await tx.QueryAsync($"select {RuleColumns} from rules where app = $1 and app <> 'nas'", RuleOf, ct, app)).FirstOrDefault();
 
     public static async Task<RuleRow?> ReadRuleAsync(SqlScope sql, string app, CancellationToken ct) =>
-        (await sql.QueryAsync($"select {RuleColumns} from rules where app = $1", RuleOf, ct, app)).FirstOrDefault();
+        (await sql.QueryAsync($"select {RuleColumns} from rules where app = $1 and app <> 'nas'", RuleOf, ct, app)).FirstOrDefault();
 
     /// <summary>The rule, its row locked until the transaction ends: no lease of the app can start meanwhile (a lease refers to the rule).</summary>
     public static async Task<RuleRow?> LockRuleAsync(SqlTx tx, string app, CancellationToken ct) =>
-        (await tx.QueryAsync($"select {RuleColumns} from rules where app = $1 for update", RuleOf, ct, app)).FirstOrDefault();
+        (await tx.QueryAsync($"select {RuleColumns} from rules where app = $1 and app <> 'nas' for update", RuleOf, ct, app)).FirstOrDefault();
 
     public static async Task<bool> HasLiveLeaseAsync(SqlTx tx, string app, DateTimeOffset now, CancellationToken ct) =>
         (await tx.QueryAsync("select count(*)::int from leases where app = $1 and ended_at is null and until > $2", static r => r.GetInt32(0), ct, app, now))[0] > 0;
@@ -51,7 +51,7 @@ public static class NasPlanStore
     public static async Task<(List<RuleRow> Rules, List<Lease> Leases, List<ConnectionFact> AwakeBy)> ReadAccessAsync(SqlScope sql, DateTimeOffset now, CancellationToken ct)
     {
         var batch = sql.Batch();
-        var rules = batch.Add($"select {RuleColumns} from rules order by app", RuleOf);
+        var rules = batch.Add($"select {RuleColumns} from rules where app <> 'nas' order by app", RuleOf);
         var leases = batch.Add("select id, app, person, reason, started_at, until, renewed_at, ended_at, end_reason from leases where ended_at is null and until > $1 order by until, id",
             static r => new Lease(r.GetGuid(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetFieldValue<DateTimeOffset>(4), r.GetFieldValue<DateTimeOffset>(5),
                 r.IsDBNull(6) ? null : r.GetFieldValue<DateTimeOffset>(6), r.IsDBNull(7) ? null : r.GetFieldValue<DateTimeOffset>(7), r.IsDBNull(8) ? null : r.GetString(8)), now);
