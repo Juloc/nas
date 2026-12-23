@@ -1,0 +1,9 @@
+# The switch and the care window save by themselves, without a button.
+open /settings/nas/windows
+fill Care window from = 02:30
+open /settings/nas/history
+expect text Care window saved
+open /settings/nas/access
+fill Put the NAS to sleep automatically = yes
+open /settings/nas/history
+expect text Automatics turned on

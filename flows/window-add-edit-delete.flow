@@ -1,0 +1,23 @@
+# A window is added from the bar, opened by its name, renamed and deleted from its row.
+open /settings/nas/windows
+press Add a window
+fill Name = Night ${run}
+fill Mon = yes
+fill From = 00:05
+fill To = 00:10
+press Save
+expect text Saved.
+expect text Night ${run}
+press Night ${run}
+expect text Change the window
+fill Name = Later ${run}
+press Save
+expect text Later ${run}
+expect no text Night ${run}
+press More actions for this row | Delete
+press Delete
+# on a phone the menu led to the question; on a wide screen this opens the question of the next window, which is left alone
+press Delete
+open /settings/nas/windows
+expect text Weekly plan
+expect no text Later ${run}
