@@ -188,6 +188,14 @@ calbar.previous = Zurück
 calbar.next = Weiter
 calbar.date = Datum wählen
 calbar.view = Ansicht wechseln
+callist.label = Kalender
+callist.add = Kalender hinzufügen
+callist.settings = Einstellungen
+callist.settings_of = Einstellungen von {name}
+swipe.label = Zurück und weiter
+minimonth.label = Kleiner Monat
+minimonth.previous = Voriger Monat
+minimonth.next = Nächster Monat
 
 # step 7d: the formats of the server (numbers, sizes, dates, relative times) and the words of a day
 fmt.decimal = ,
