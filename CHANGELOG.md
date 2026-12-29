@@ -2,6 +2,10 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.2.0-dev.20 (pre-release)
+
+- In JulOS on a phone a reload brings back this page, pulling down reloads only this app; a search in a list starts with Enter or the magnifier
+
 ## 0.2.0-dev.19 (pre-release)
 
 - New framework: calmer pages that no longer move while they load, and no empty bar at the foot of a phone
