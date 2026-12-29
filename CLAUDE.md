@@ -2,7 +2,7 @@
 
 NAS lets the owner's network storage sleep until someone needs it and wakes it on request: awake hours, an ask before another app wakes it, a look at state, space and disks.
 
-Built on the shared framework. base version: **2.0.1-dev.174** (the copy in `base/`, never edited here).
+Built on the shared framework. base version: **2.0.1-dev.176** (the copy in `base/`, never edited here).
 
 **Read first:** [base/START.md](base/START.md) (how an app is built; until this copy has it, [base/RULES-INDEX.md](base/RULES-INDEX.md)), then [docs/STATE.md](docs/STATE.md) (what runs, what is open).
 
