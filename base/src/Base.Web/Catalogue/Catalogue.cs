@@ -279,7 +279,12 @@ internal sealed class CataloguePage : Page
         _bare = c.Query("bare") == "1" && Catalogue.Entries.Any(e => e.Id == _only);
         _scheme = c.Query("scheme") is "light" or "dark" ? c.Query("scheme") : null;
         // a demo link of a part (a sort link) comes with from=<part>: it goes back to the part's anchor (decision 545)
-        if (c.Query("from") is { } from && Catalogue.Back(from, _only) is var back && back != Catalogue.Path) c.Redirect(back);
+        if (c.Query("from") is { } from && Catalogue.Back(from, _only) is var back && back != Catalogue.Path)
+        {
+            // the row a press opened (?panel=, since 1091 a press loads the page) stays open; only an id is ever put into the address
+            var cut = back.IndexOf('#', StringComparison.Ordinal);
+            c.Redirect(c.QueryGuid(TablePanel<object>.Query) is { } open ? back[..cut] + "&panel=" + open.ToString("D") + back[cut..] : back);
+        }
         // the made-up entry sheet as a dialog: from a row example (?sheet=1) and from a tap on an empty time (?slot=<date>&at=<time>); only a date and a time are echoed
         if (c.Query("sheet") == "1") _sheet = "Di, 22. Dezember, 18:00–19:00";
         else if (DateOnly.TryParseExact(c.Query("slot"), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) && TimeOnly.TryParseExact(c.Query("at"), "HH:mm", out var at))
@@ -296,6 +301,8 @@ internal sealed class CataloguePage : Page
             if (times.Id == "ask") { _ask = times; _back = back; return ValueTask.FromResult(PageResult.Render()); }
             return ValueTask.FromResult(PageResult.Redirect(back, times.Id == "no" ? "catalog.drag.no" : "catalog.drag.done"));
         }
+        // the choice example: a new or changed category is only said to be saved
+        if (c.Query("hint") == "pick") return ValueTask.FromResult(PageResult.Redirect(Catalogue.Path + "?pick=done&made=new", "catalog.hint"));
         if (c.Query("hint") == "moved") return ValueTask.FromResult(PageResult.Redirect(back, "catalog.drag.done"));
         // a tapped sign of the day marks: the set of tapped signs travels in the address, only names of the examples' own shape are taken
         if (c.Query("hint") == "marks" && Marks(form.Get("marks"), form.Get("key")) is { } marks)
@@ -338,6 +345,19 @@ internal sealed class CataloguePage : Page
             page.Title("catalog.title").Add(new DialogCard("catalog.drag.ask", _back,
                 [new El(Tag.P, new T("catalog.drag.ask_text")), new Form(Catalogue.Path + "?hint=moved" + from) { Id = "move-ask" }], [],
                 [new LinkButton(_back, "common.cancel", ButtonKind.Neutral), new Button("catalog.drag.confirm", ButtonKind.Primary) { FormId = "move-ask" }], 's'));
+            return;
+        }
+        // the pages of the tree example of the pick field: the card its keys lay over the window, and the rows read anew afterwards
+        if (_query?.Invoke("pick") == "new")
+        {
+            page.Title("catalog.title").Add(new DialogCard("picker.new", Catalogue.Path,
+                [new Form(Catalogue.Path + "?hint=pick", new FormControl("name", "catalog.pick.name", FormState.Empty).Required().Autofocus()) { Id = "pick-new" }], [],
+                [new LinkButton(Catalogue.Path, "common.cancel", ButtonKind.Quiet), new Button("common.save", ButtonKind.Primary) { FormId = "pick-new", IconName = Ic.Check }], 's'));
+            return;
+        }
+        if (_query?.Invoke("pick") == "rows")
+        {
+            page.Title("catalog.title").Add(new PickList("category", [.. CatalogueExamples.CategoryRows(), new PickRow("new", "Newly added") { Colour = 2 }]) { NoneKey = "picker.none", Source = Catalogue.Path + "?pick=rows" });
             return;
         }
         if (_sheet is { } when)
