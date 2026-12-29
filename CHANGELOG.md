@@ -2,6 +2,10 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.2.0-dev.19 (pre-release)
+
+- New framework: calmer pages that no longer move while they load, and no empty bar at the foot of a phone
+
 ## 0.2.0-dev.18 (pre-release)
 
 - Every page has one list of actions at every width, no press changes a page by script, dialogs are windows over the page, phone messages arrive at once
