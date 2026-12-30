@@ -96,13 +96,14 @@ public class CertificateTests
         var question = WebUtility.HtmlDecode(await (await kit.Client.SendAsync(kit.Get(NasCertificatePage.Address, admin.Token))).Content.ReadAsStringAsync());
         Assert.Contains(first.Fingerprint, question);
         Assert.Contains(second.Fingerprint, question);
+        Assert.Contains(TrustNasCertificate.Purpose, question);          // the button is the confirming press
 
         // an answer to a certificate that is not the one seen last changes nothing
-        await kit.PostAsync(NasCertificatePage.Address, admin.Token, NasCertificatePage.Address, ("fingerprint", first.Fingerprint));
+        await kit.PostAsync(NasCertificatePage.Address, admin.Token, NasCertificatePage.Address, ("_confirms", TrustNasCertificate.Purpose), ("fingerprint", first.Fingerprint));
         Assert.Equal(first.Fingerprint, await Column("cert_pin"));
         Assert.Equal(second.Fingerprint, await Column("cert_seen"));
 
-        await kit.PostAsync(NasCertificatePage.Address, admin.Token, NasCertificatePage.Address, ("fingerprint", second.Fingerprint));
+        await kit.PostAsync(NasCertificatePage.Address, admin.Token, NasCertificatePage.Address, ("_confirms", TrustNasCertificate.Purpose), ("fingerprint", second.Fingerprint));
         Assert.Equal(second.Fingerprint, await Column("cert_pin"));
         Assert.Equal("", await Column("cert_seen"));
         Assert.Equal("nas.auth_failed", (await Check(kit, admin.Token)).Error!.Code);
