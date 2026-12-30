@@ -63,6 +63,7 @@ public static class NasHost
         configure?.Invoke(builder);
         var definition = options is null ? Options : options(Options);
         builder.Services.AddSingleton<NasStore>();
+        builder.Services.AddSingleton<Base.Accounts.IAccessEnding, LeasesEnding>();
         builder.Services.TryAddSingleton<NasAdapters>();          // TryAdd: a test registers its own before (a fake DSM, a fake probe)
         builder.Services.AddSingleton<ICycleStore, PgCycleStore>();
         builder.Services.TryAddSingleton<IHubLinkSource, HubLinkSource>();

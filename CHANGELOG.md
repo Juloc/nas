@@ -2,6 +2,10 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## Unreleased
+
+- The app remembers the certificate of the NAS and asks before it trusts another one; after a change of address the password is typed again
+
 ## 0.2.0-dev.24 (pre-release)
 
 - Several accounts on one computer: switch between them from the desk; every app shows only the person at the desk

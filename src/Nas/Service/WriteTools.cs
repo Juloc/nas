@@ -20,7 +20,7 @@ public sealed class NasSaveWindow(TimeProvider clock) : SaveNasWindow(clock)
 [Tool]
 public sealed class NasDeleteWindow(TimeProvider clock) : DeleteNasWindow(clock)
 {
-    public override ServiceInfo Info => base.Info with { Restore = typeof(RestoreNasWindow) };
+    public override ServiceInfo Info => base.Info with { Restore = typeof(RestoreNasWindow), GoesOut = false };
 }
 
 /// <summary>Sets the hours of the nightly care window. Routine.</summary>
@@ -48,12 +48,14 @@ public sealed class NasDeleteRule(TimeProvider clock) : DeleteNasRule(clock)
 [Tool]
 public sealed class NasEndLease(TimeProvider clock) : EndNasLeaseFromSettings(clock)
 {
+    public override ServiceInfo Info => base.Info with { GoesOut = false };          // only the app's own lease
 }
 
 /// <summary>Checks the stored DSM account against the NAS. Routine; the answer holds no password.</summary>
 [Tool]
 public sealed class NasCheckConnection(Npgsql.NpgsqlDataSource db, NasStore store, NasAdapters adapters, TimeProvider clock) : CheckNasConnection(db, store, adapters, clock)
 {
+    public override ServiceInfo Info => base.Info with { GoesOut = true };          // the stored password goes to the address that is saved
 }
 
 /// <summary>Changes where the NAS is (address, shares, wake target). Where traffic goes: Dangerous, it always asks the owner. The account and its password are not part of it.</summary>
@@ -89,7 +91,7 @@ public sealed record NasStayAwakeInput(string? Until = null);
 [Tool]
 public sealed class NasStayAwake(StayNasAwake inner) : Service<NasStayAwakeInput, None>
 {
-    public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin);
+    public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin) { GoesOut = false };
 
     protected override Error? Validate(NasStayAwakeInput i) => inner.Verify(i.Until);
 
@@ -102,7 +104,7 @@ public sealed record NasSkipEveningInput(bool Skip);
 [Tool]
 public sealed class NasSkipEvening(SkipNasEvening inner) : Service<NasSkipEveningInput, None>
 {
-    public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin);
+    public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin) { GoesOut = false };
 
     protected override ValueTask<Result<None>> Run(Call<NasSkipEveningInput> c) => ChoiceRecord.Run(c, () => inner.Apply(new Call<bool>(c.In.Skip, c.Caller, c.Tx, c.Ct, c.Client)));
 }
@@ -113,7 +115,7 @@ public sealed record NasAutomaticsInput(bool On);
 [Tool]
 public sealed class NasSetAutomatics(SetNasAutomatics inner) : Service<NasAutomaticsInput, None>
 {
-    public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin) { Danger = Danger.Dangerous };
+    public override ServiceInfo Info => new(Op.Write, Base.Accounts.BasePermissions.Settings, Area.Admin) { Danger = Danger.Dangerous, GoesOut = false };
 
     protected override ValueTask<Result<None>> Run(Call<NasAutomaticsInput> c) => ChoiceRecord.Run(c, () => inner.Apply(new Call<bool>(c.In.On, c.Caller, c.Tx, c.Ct, c.Client)));
 }

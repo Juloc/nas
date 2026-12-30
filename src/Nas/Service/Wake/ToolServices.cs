@@ -36,7 +36,7 @@ public sealed record NasWakeAnswer(Guid Id, string State, int ReadyInSeconds, Da
 [Tool(Main = true)]
 public sealed class NasWake(LeaseDesk desk) : Service<NasWakeInput, NasWakeAnswer>
 {
-    public override ServiceInfo Info => new(Op.Execute, "nas.wake") { Undo = typeof(NasRelease) };
+    public override ServiceInfo Info => new(Op.Execute, "nas.wake") { Undo = typeof(NasRelease), GoesOut = false };
 
     protected override Error? Validate(NasWakeInput i) => LeaseInput.Check("", i.Reason ?? "", i.Minutes);
 
@@ -51,7 +51,7 @@ public sealed class NasWake(LeaseDesk desk) : Service<NasWakeInput, NasWakeAnswe
 [Tool]
 public sealed class NasRelease(LeaseDesk desk) : Service<Guid, None>
 {
-    public override ServiceInfo Info => new(Op.Execute, "nas.wake");
+    public override ServiceInfo Info => new(Op.Execute, "nas.wake") { GoesOut = false };
 
     protected override async ValueTask<Result<None>> Run(Call<Guid> c) => await desk.EndAsync(new LeaseEnd(AiApp.Key, null, c.In, Strict: true), c.Ct);
 }
