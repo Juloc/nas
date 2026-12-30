@@ -40,6 +40,7 @@ public sealed class NasPlacePage(ReadNasSettings read, SaveNasPlace save, SetNas
     {
         const string id = "nas-place";
         page.Title("nas.title").Layout("narrow stack").Back("/settings");
+        foreach (var ask in NasCertificatePage.Ask(_cfg)) page.Add(ask);
         page.Add(new Card("nas.place",
             new Form(Address, [
                 new FormControl("address", "nas.address", Form, ControlKind.Text, 253, _cfg.Address).Hint("nas.address_hint").Raw().Hints("off"),

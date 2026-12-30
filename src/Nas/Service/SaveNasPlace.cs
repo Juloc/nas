@@ -9,7 +9,7 @@ public sealed record NasPlaceInput(string? Address, string? Mac, string? Broadca
 
 /// <summary>
 /// Saves where the NAS is (the area "NAS"): address, MAC, broadcast, DSM port, the shares and the JulOS machine that wakes it. A machine that was not saved before must be in the list the hub gives for the person who saves, and their sub is stored
-/// with it; an unchanged machine keeps the stored person. The Wake-on-LAN target is no input: the stored one is kept. The history gets one line without the values.
+/// with it; an unchanged machine keeps the stored person. Another address or port, or https switched off, takes the stored password away (it is typed again for the new place). The Wake-on-LAN target is no input: the stored one is kept. The history gets one line without the values.
 /// </summary>
 // The hub is asked only when the machine changes, inside the write's transaction (the framework has opened it): a bounded wait of JulosHosts.Wait, with nothing written or locked yet. The one rule for the form and the tool stands here.
 [NoTool("the place of the NAS is changed at the form")]
@@ -39,6 +39,8 @@ public class SaveNasPlace(TimeProvider clock, HubPeople people, IJulosHosts host
         }
         var before = c.Recording ? AiRecords.Place(cfg) : null;
         await NasStore.SavePlaceAsync(c.Tx, place with { JulosPerson = person, WolTarget = cfg.WolTarget.Length > 0 ? cfg.WolTarget : "nas" }, c.Ct);
+        var otherMachine = cfg.Address.Length > 0 && (!string.Equals(place.Address, cfg.Address, StringComparison.OrdinalIgnoreCase) || place.DsmPort != cfg.DsmPort);
+        if (otherMachine || (cfg.DsmHttps && !place.DsmHttps)) await NasStore.ForgetForNewPlaceAsync(c.Tx, otherMachine, c.Ct);
         if (before is not null) c.Changed("update", "place", AiRecords.NasId, before, AiRecords.Place(await NasStore.ReadConfigAsync(c.Tx, c.Ct)));          // TOOL-06
         await NasStore.AddEventAsync(c.Tx, clock.GetUtcNow(), "settings", "nas", c.Caller.Name, "place", c.Ct);
         return new None();

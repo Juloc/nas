@@ -66,6 +66,7 @@ public sealed class NasAccessPage(ReadNasSettings read, SaveNasAccess saveAccess
         IComponent result = _checkError is not null ? new ProblemNotice(_checkError)
             : _checked ? new Notice("ok", new T("nas.check_ok"))
             : new Notice("", new T("nas.check_text"));
+        foreach (var ask in NasCertificatePage.Ask(_cfg)) page.Add(ask);
         page.Add(new Card("nas.account",
             new Form(Address,
                 new HiddenField("do", "save"),

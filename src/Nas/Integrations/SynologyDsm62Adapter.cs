@@ -235,7 +235,10 @@ public sealed partial class SynologyDsm62Adapter(HttpClient http, NasConnection 
             {
                 Content = new FormUrlEncodedContent(form.Select(p => new KeyValuePair<string, string>(p.Key, p.Value))),
             };
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct);
+            HttpResponseMessage sent;
+            try { sent = await http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct); }
+            finally { await connection.Certificate.SaveAsync(CancellationToken.None); }
+            using var response = sent;
             if (!response.IsSuccessStatusCode) return NasErrors.Of(NasErrors.Unreachable, "The NAS did not answer the request.");
             var body = await response.Content.ReadAsStringAsync(ct);
             using var doc = JsonDocument.Parse(body);
@@ -246,6 +249,7 @@ public sealed partial class SynologyDsm62Adapter(HttpClient http, NasConnection 
             return root.TryGetProperty("data", out var data) ? data.Clone() : Empty;
         }
         catch (JsonException) { return NasErrors.Of(NasErrors.UnknownAnswer, "The NAS answered in a form this app does not understand."); }
+        catch (HttpRequestException) when (connection.Certificate.Refused is not null) { return NasErrors.Of(NasErrors.CertificateChanged, "The NAS shows another certificate than before."); }
         catch (HttpRequestException) { return NasErrors.Of(NasErrors.Unreachable, "The NAS did not answer the request."); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return NasErrors.Of(NasErrors.Unreachable, "The NAS did not answer in time."); }
     }
@@ -274,11 +278,11 @@ public sealed class NasAdapters(Func<NasConnection, HttpMessageHandler>? handler
         return new SynologyDsm62Adapter(http, c, tcp ?? new TcpProbe());
     }
 
-    /// <summary>A connection of its own per use; only a certificate of the NAS itself may be waved through, and only when the owner said so (DECISIONS 11). No redirects: the password must only ever go to the address the owner typed.</summary>
+    /// <summary>A connection of its own per use; only a certificate of the NAS itself may be waved through, and only when the owner said so, and then only the one remembered (DECISIONS 11). No redirects: the password must only ever go to the address the owner typed.</summary>
     private static HttpMessageHandler Handler(NasConnection c)
     {
         var h = new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(5), PooledConnectionLifetime = TimeSpan.FromSeconds(30) };
-        if (c.Https && c.TrustOwnCert) h.SslOptions.RemoteCertificateValidationCallback = static (_, _, _, _) => true;
+        if (c.Https && c.TrustOwnCert) h.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, _) => certificate is not null && c.Certificate.Check(NasCertificate.FingerprintOf(certificate));
         return h;
     }
 }

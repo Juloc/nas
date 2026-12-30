@@ -55,7 +55,9 @@ public static class NasErrors
         // the own Wake-on-LAN target on the agent (agent 0.14.2): a fifth target, a MAC or broadcast the agent refuses, an agent too old for it
         WolTooMany = "nas.wol_too_many", WolInvalid = "nas.wol_invalid", AgentTooOld = "nas.agent_too_old",
         // the backup target (STATE 3b): the NAS is asleep (the caller takes a nas.wake lease first), the user or folder is the owner's own, no volume to put the folder on, the SSH host key could not be read
-        Asleep = "nas.asleep", BackupNameTaken = "nas.backup_name_taken", BackupNoVolume = "nas.backup_no_volume", HostKeyFailed = "nas.host_key_failed";
+        Asleep = "nas.asleep", BackupNameTaken = "nas.backup_name_taken", BackupNoVolume = "nas.backup_no_volume", HostKeyFailed = "nas.host_key_failed",
+        // the certificate of the NAS is not the remembered one (nothing was sent), and the one the question showed is not the one seen last any more
+        CertificateChanged = "nas.certificate_changed", CertificateMoved = "nas.certificate_moved";
 
     public static Error Of(string code, string message) => new(ErrorKind.Unavailable, code, message);
 }

@@ -14,7 +14,7 @@ public sealed record LeaseRow(Lease Lease, Guid? OwnerId);
 /// <summary>An app's rule: what it may ask (<see cref="WakeRule"/>) and what lease it gets (<see cref="LeaseRule"/>).</summary>
 public sealed record WakeRuleRow(WakeRule Wake, LeaseRule Lease);
 
-public sealed class NasStore(SecretBox box)
+public sealed class NasStore(SecretBox box, NpgsqlDataSource db)
 {
     // the sealed password is bound to this fixed id, so a copy of the value in another row or column does not open
     private static readonly Guid PasswordOwner = new("6d0e9a1c-3b52-4f0a-9c7e-2a41b8d5f301");
@@ -31,7 +31,18 @@ public sealed class NasStore(SecretBox box)
         if (!config.CanContact) return null;
         var sealedValue = (await tx.QueryAsync("select password_sealed from nas where id = 1", static r => r.IsDBNull(0) ? null : r.GetFieldValue<byte[]>(0), ct))[0];
         if (sealedValue is null || box.Decrypt(sealedValue, PasswordOwner) is not { } plain) return null;
-        return new NasConnection(config.Address, config.DsmPort, config.DsmHttps, config.TrustOwnCert, config.AccountName, new NasSecret(plain));
+        return new NasConnection(config.Address, config.DsmPort, config.DsmHttps, config.TrustOwnCert, config.AccountName, new NasSecret(plain))
+        {
+            Certificate = new NasCertificate(config.CertPin, config.CertSeen.Length > 0, (pin, seen, token) => SaveCertificateAsync(config.Address, config.DsmPort, pin, seen, token)),
+        };
+    }
+
+    // only for the place it was seen at, and never over another remembered one: two first connections agree on the one that was written first
+    private async Task SaveCertificateAsync(string address, int port, string pin, string seen, CancellationToken ct)
+    {
+        await using var cmd = db.CreateCommand("update nas set cert_pin = $3, cert_seen = $4 where id = 1 and address = $1 and dsm_port = $2 and cert_pin in ('', $3)");
+        foreach (var value in new object[] { address, port, pin, seen }) cmd.Parameters.Add(new NpgsqlParameter { Value = value });
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     public byte[] SealPassword(string plain) => box.Encrypt(plain, PasswordOwner);
@@ -39,6 +50,14 @@ public sealed class NasStore(SecretBox box)
     public static ValueTask<int> SavePlaceAsync(SqlTx tx, NasInput.Place p, CancellationToken ct) =>
         tx.ExecAsync("update nas set address = $1, mac = $2, broadcast = $3, dsm_port = $4, dsm_https = $5, trust_own_cert = $6, shares = $7, permanent_clients = $8, julos_host = $9, julos_person = $10, wol_target = $11, updated_at = now() where id = 1", ct,
             p.Address, p.Mac, p.Broadcast, p.DsmPort, p.DsmHttps, p.TrustOwnCert, p.Shares, p.PermanentClients, p.JulosHost, p.JulosPerson, p.WolTarget);
+
+    /// <summary>The NAS moved (another address or port) or lost https: the password was typed for the old place and goes; another address or port also forgets the certificate.</summary>
+    public static ValueTask<int> ForgetForNewPlaceAsync(SqlTx tx, bool otherMachine, CancellationToken ct) =>
+        tx.ExecAsync("update nas set password_sealed = null, cert_pin = case when $1 then '' else cert_pin end, cert_seen = case when $1 then '' else cert_seen end where id = 1", ct, otherMachine);
+
+    /// <summary>Trusts the certificate that was refused, when it is still the one the question showed.</summary>
+    public static async ValueTask<bool> TrustCertificateAsync(SqlTx tx, string fingerprint, CancellationToken ct) =>
+        await tx.ExecAsync("update nas set cert_pin = cert_seen, cert_seen = '', last_error = null, updated_at = now() where id = 1 and cert_seen = $1 and cert_seen <> ''", ct, fingerprint) == 1;
 
     /// <summary>Saves the account name; a new password replaces the sealed one, no new password keeps it. An empty account name takes the password away too.</summary>
     public async ValueTask SaveAccessAsync(SqlTx tx, NasInput.Access a, CancellationToken ct)
