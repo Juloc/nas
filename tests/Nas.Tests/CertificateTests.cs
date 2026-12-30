@@ -27,7 +27,8 @@ public class CertificateTests
         public int Requests;
         public string Fingerprint { get; private set; } = "";
 
-        public static async Task<TlsNas> StartAsync(int port = 0)
+        /// <summary>With <paramref name="dsm"/> the requests are answered by that fake DSM.</summary>
+        public static async Task<TlsNas> StartAsync(int port = 0, HttpMessageHandler? dsm = null)
         {
             var nas = new TlsNas();
             using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -38,10 +39,15 @@ public class CertificateTests
             builder.Logging.ClearProviders();
             builder.WebHost.UseKestrelHttpsConfiguration().ConfigureKestrel(o => o.Listen(IPAddress.Loopback, port, l => l.UseHttps(certificate)));
             nas._app = builder.Build();
-            nas._app.Run(ctx =>
+            var behind = dsm is null ? null : new HttpMessageInvoker(dsm, disposeHandler: false);
+            nas._app.Run(async ctx =>
             {
                 Interlocked.Increment(ref nas.Requests);
-                return ctx.Response.WriteAsync("{\"success\":false,\"error\":{\"code\":400}}");
+                if (behind is null) { await ctx.Response.WriteAsync("{\"success\":false,\"error\":{\"code\":400}}"); return; }
+                var form = await new StreamReader(ctx.Request.Body).ReadToEndAsync();
+                using var request = new HttpRequestMessage(HttpMethod.Post, "https://nas.example" + ctx.Request.Path) { Content = new StringContent(form) };
+                using var answer = await behind.SendAsync(request, ctx.RequestAborted);
+                await ctx.Response.WriteAsync(await answer.Content.ReadAsStringAsync());
             });
             await nas._app.StartAsync();
             nas.Port = new Uri(nas._app.Urls.First()).Port;
@@ -93,7 +99,7 @@ public class CertificateTests
         Assert.Equal(second.Fingerprint, await Column("cert_seen"));
 
         // the question names both
-        var question = WebUtility.HtmlDecode(await (await kit.Client.SendAsync(kit.Get(NasCertificatePage.Address, admin.Token))).Content.ReadAsStringAsync());
+        var question = WebUtility.HtmlDecode(await (await kit.Client.SendAsync(kit.Get(NasCertificatePage.Address, admin.Token))).Content.ReadAsStringAsync()).Replace("\u200B", "");
         Assert.Contains(first.Fingerprint, question);
         Assert.Contains(second.Fingerprint, question);
         Assert.Contains(TrustNasCertificate.Purpose, question);          // the button is the confirming press
@@ -108,6 +114,26 @@ public class CertificateTests
         Assert.Equal("", await Column("cert_seen"));
         Assert.Equal("nas.auth_failed", (await Check(kit, admin.Token)).Error!.Code);
         Assert.True(second.Requests > 0);
+    }
+
+    /// <summary>The update: an installation that accepts its own certificate and has the account saved has nothing remembered yet. The nightly backup just goes on, and nobody is asked.</summary>
+    [Fact]
+    public async Task An_installation_from_before_remembers_the_certificate_at_the_first_connection_and_the_backup_goes_on()
+    {
+        var up = new SwitchTcp { Up = true };
+        await using var k = await DoorKit.StartAsync(more: b => b.Services.AddSingleton(new NasAdapters(null, up)));          // the real connection, with TLS
+        await using var nas = await TlsNas.StartAsync(dsm: k.Dsm);
+        await k.SetUpBackupAsync();
+        await k.SqlAsync("update nas set address = '127.0.0.1', dsm_port = $1, dsm_https = true, trust_own_cert = true", nas.Port);
+        var (key, _) = await k.ConnectAsync("docker", "nas.backup");
+
+        var made = await k.SendAsync(HttpMethod.Post, "/backup-target", key);
+        Assert.Equal(HttpStatusCode.OK, made.Status);
+        Assert.Equal(nas.Fingerprint, await k.ScalarAsync<string>("select cert_pin from nas"));
+        Assert.Equal("", await k.ScalarAsync<string>("select cert_seen from nas"));
+
+        Assert.Equal(HttpStatusCode.OK, (await k.SendAsync(HttpMethod.Post, "/backup-target", key)).Status);          // the next night
+        Assert.Equal("", await k.ScalarAsync<string>("select cert_seen from nas"));
     }
 
     [Theory]

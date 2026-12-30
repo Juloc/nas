@@ -32,9 +32,12 @@ public sealed class NasCertificatePage(ReadNasSettings read, TrustNasCertificate
         ? []
         : [new Notice("warn", new El(Tag.P, new T("nas.cert_changed")), new LinkButton(Address, "nas.cert_look", ButtonKind.Quiet) { IconName = Ic.Lock })];
 
+    // a long fingerprint wraps between its pairs, never inside one (two of them are compared by eye): a space of no width after each colon
+    private static string ByPairs(string fingerprint) => fingerprint.Replace(":", ":\u200B", StringComparison.Ordinal);
+
     public override void Define(PageBody page) =>
         page.Title("nas.cert_title").AddDialog(new ConfirmDialog("nas.cert_title",
-            [new Muted("nas.cert_text"), new Muted(new Say("nas.cert_old", ("value", _cfg.CertPin))), new Muted(new Say("nas.cert_new", ("value", _cfg.CertSeen)))],
+            [new Muted("nas.cert_text"), new Muted(new Say("nas.cert_old", ("value", ByPairs(_cfg.CertPin)))), new Muted(new Say("nas.cert_new", ("value", ByPairs(_cfg.CertSeen))))],
             "nas.cert_trust", Address, NasPlacePage.Address, icon: Ic.Check, problem: Form.Problem)
         { Confirms = TrustNasCertificate.Purpose, Fields = [new HiddenField("fingerprint", _cfg.CertSeen)] });
 }
