@@ -2,6 +2,10 @@
 
 Versions follow SemVer. The version stands in `Directory.Build.props`.
 
+## 0.2.0-dev.23 (pre-release)
+
+- A page no longer fails now and then right after somebody clicked on; the newest shared parts
+
 ## 0.2.0-dev.22 (pre-release)
 
 - A turned phone keeps the phone view, ways out of an app stay inside the desk, an open page notices a new version
