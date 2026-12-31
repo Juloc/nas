@@ -4,6 +4,7 @@ Versions follow SemVer. The version stands in `Directory.Build.props`.
 
 ## Unreleased
 
+- The icon of the app is the family's picture everywhere, and the bar over its window has the page's colour (base 2.0.1-dev.192)
 - Whoever loses access loses it here at once: keys, links and what still runs
 - The app remembers the certificate of the NAS and asks before it trusts another one; after a change of address the password is typed again
 
